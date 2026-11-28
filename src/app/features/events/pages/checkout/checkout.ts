@@ -7,11 +7,12 @@ import { Component, inject } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { EventService } from '../../services/event';
 import { CheckoutDraftService } from '../../../../shared/services/checkout-draft.service';
+import { LoadingState } from '../../../../shared/state/loading-state';
 
 @Component({
   selector: 'app-checkout',
   standalone: true,
-  imports: [RouterLink, TicketCode],
+  imports: [RouterLink, TicketCode, LoadingState],
   templateUrl: './checkout.html',
   styleUrl: './checkout.scss'
 })
@@ -44,17 +45,20 @@ export class Checkout {
 
  confirmed = false;
   /** True when the 15-minute server hold is gone, so the booking cannot be confirmed. */
-  holdExpired = false;
+  holdExpired = false; verifying = false;
 
   constructor() { void this.verifyHold(); }
 
   private async verifyHold(): Promise<void> {
     if (!this.auth.serverMode || !this.booking) return;
-    const draft = await this.drafts.get();
-    if (!draft || draft.eventId !== this.eventId) {
-      this.holdExpired = true;
-      this.error = 'Your seat hold has expired. Please select your seats again.';
-    }
+    this.verifying = true;
+    try {
+      const draft = await this.drafts.get();
+      if (!draft || draft.eventId !== this.eventId) {
+        this.holdExpired = true;
+        this.error = 'Your seat hold has expired. Please select your seats again.';
+      }
+    } finally { this.verifying = false; }
   }
 
 ticketCode = '';
