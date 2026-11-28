@@ -110,3 +110,41 @@ npm run test:ci -- --code-coverage
 ```
 
 Writes a `coverage/` folder. Open `coverage/index.html` for the report. Do not commit this folder.
+
+
+
+## Milestone 2 additions
+
+### Laravel tests (backend)
+
+```bash
+cd backend
+php artisan test
+```
+
+Runs PHPUnit with an in-memory SQLite database, so your MySQL data is never touched. Run it before every push that changes `backend/`. A feature test for an authenticated endpoint should cover: guest gets 401, wrong role gets 403, invalid input gets 422 and saves nothing, and the success path.
+
+### Angular tests that call the API
+
+Never call a real server. Provide the testing HTTP backend and assert on the request:
+
+```ts
+providers: [provideHttpClient(), provideHttpClientTesting()],
+// ...
+const http = TestBed.inject(HttpTestingController);
+service.get().then(...);
+http.expectOne('/api/checkout-draft').flush({ ... });
+http.verify();
+```
+
+Component specs that inject a service using `HttpClient` need those two providers or they fail with `NullInjectorError`.
+
+### Shared UX rules (all members)
+
+- Show feedback with `NotificationService` (`success`, `error`, `warning`, `info`). Do not write your own toasts or use `alert()`.
+- The feedback interceptor already shows toasts for 401, 403, 404, 419, 429, 5xx and network errors. Handle only 422 (field errors) in your page. If a page shows its own message for a request, pass `SILENT_FEEDBACK` in the request context to avoid a duplicate toast.
+- Show `<app-loading-state>` while a request is in flight and `<app-empty-state>` when a list is empty.
+
+### Manual end-to-end checks
+
+Every manual check is recorded in `docs/QA-CHECKLIST.md` with who ran it, the date, and the result. Only mark PASS after actually running it.
