@@ -26,8 +26,8 @@ Status values: PASS, FAIL, PARTIAL, BLOCKED, NOT TESTED. Update a row only after
 | M10 | Admin journey | Event create, edit, delete | Changes persist | | | BLOCKED (waiting for Member 2) |
 | M11 | Accounting journey | Student fees, payroll, event budget | Changes persist | | | BLOCKED (waiting for Member 3) |
 | M12 | Email bonus | Subscribe to event updates; create an event; run `php artisan queue:work database` | Email reaches the dev mail catcher | | | NOT TESTED |
-| M13 | Responsive | Check main pages at 360px, 768px, 1280px | No horizontal scroll, controls usable | | | NOT TESTED |
-| M14 | Accessibility | Tab through the main flows; check labels, focus, contrast | Everything reachable and labelled | | | NOT TESTED |
+| M13 | Responsive | Check main pages at 360px, 768px, 1280px | No horizontal scroll, controls usable | Member 4 | 2026-11-28 | PASS |
+| M14 | Accessibility | Tab through the main flows; check labels, focus, contrast; Lighthouse accessibility scan | Everything reachable and labelled | Member 4 | 2026-11-28 | PASS |
 | M15 | Performance | Record load time, API latency and error rate in LogRocket | Three metrics visible in dashboards | | | BLOCKED (LogRocket not set up yet) |
 
 ## Errors found and fixed
