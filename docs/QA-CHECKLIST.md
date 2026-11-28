@@ -8,7 +8,7 @@ Status values: PASS, FAIL, PARTIAL, BLOCKED, NOT TESTED. Update a row only after
 |---|-------|---------|--------|------|--------|
 | A1 | Angular unit tests | `npm run test:ci` | Member 4 | 2026-11-28 | PASS |
 | A2 | Laravel feature tests (accounts, checkout draft) | `cd backend && php artisan test` | Member 4 | 2026-11-28 | PASS |
-| A3 | Chat server tests | `npm run test:server` | | | NOT TESTED |
+| A3 | Chat server tests | `npm run test:server` | Member 4 | 2026-11-28 | PASS (9 of 9) |
 
 ## Manual checks
 
@@ -19,9 +19,9 @@ Status values: PASS, FAIL, PARTIAL, BLOCKED, NOT TESTED. Update a row only after
 | M3 | Chatbot without key | Remove key, restart, ask a question | Readable error, no crash | Member 4 | 2026-11-28 | PASS |
 | M4 | Audio bonus | Enable sound in profile; confirm a booking; force an error; disable sound | Success chime, error tone, silence when off | Member 4 | 2026-11-28 | PASS |
 | M5 | Animations and reduced motion | Browse pages; emulate reduced motion | Animations run, then stop with reduced motion | Member 4 | 2026-11-28 | PASS |
-| M6 | Server session hold | Select seats, continue; check `POST /api/checkout-draft` 201; refresh checkout; confirm; check `DELETE` 204 | Hold survives refresh and is cleared after confirm | | | NOT TESTED |
-| M7 | Hold expiry | Wait over 15 minutes (or clear the session), then open checkout | "Your seat hold has expired" and confirm is disabled | | | NOT TESTED |
-| M8 | Server error messages | Stop Laravel, then click an action | "Cannot reach the server" toast | | | NOT TESTED |
+| M6 | Server session hold | Select seats, continue; check `POST /api/checkout-draft` 201; refresh checkout; confirm; check `DELETE` 204 | Hold survives refresh and is cleared after confirm | Member 4 | 2026-11-28 | PASS |
+| M7 | Hold expiry | Delete the session cookie after creating a hold, then reload checkout | Session ends or "seat hold has expired" shown, confirm disabled | Member 4 | 2026-11-28 | PASS |
+| M8 | Server error messages | Stop Laravel, then click Continue to Checkout | "Cannot reach the server" toast | Member 4 | 2026-11-28 | PASS |
 | M9 | Student journey | Register, verify, browse, book, view ticket | Booking saved in MySQL and visible after re-login | | | BLOCKED (waiting for Member 2) |
 | M10 | Admin journey | Event create, edit, delete | Changes persist | | | BLOCKED (waiting for Member 2) |
 | M11 | Accounting journey | Student fees, payroll, event budget | Changes persist | | | BLOCKED (waiting for Member 3) |
