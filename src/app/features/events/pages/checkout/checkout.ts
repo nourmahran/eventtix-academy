@@ -6,6 +6,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { Component, inject } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { EventService } from '../../services/event';
+import { CheckoutDraftService } from '../../../../shared/services/checkout-draft.service';
 
 @Component({
   selector: 'app-checkout',
@@ -18,6 +19,7 @@ export class Checkout {
   private readonly sound = inject(SoundService);
   private readonly storage = inject(BookingStorage);
   private readonly auth = inject(AuthService);
+  private readonly drafts = inject(CheckoutDraftService);
   error = '';
   private route = inject(ActivatedRoute);
   private eventService = inject(EventService);
@@ -40,19 +42,32 @@ export class Checkout {
   discountAmount = this.isStudent ? Math.round(this.totalPrice * 10) / 100 : 0;
   finalTotal = Math.round((this.totalPrice - this.discountAmount) * 100) / 100;
 
-  confirmed = false;
+ confirmed = false;
+  /** True when the 15-minute server hold is gone, so the booking cannot be confirmed. */
+  holdExpired = false;
+
+  constructor() { void this.verifyHold(); }
+
+  private async verifyHold(): Promise<void> {
+    if (!this.auth.serverMode || !this.booking) return;
+    const draft = await this.drafts.get();
+    if (!draft || draft.eventId !== this.eventId) {
+      this.holdExpired = true;
+      this.error = 'Your seat hold has expired. Please select your seats again.';
+    }
+  }
 
 ticketCode = '';
 
 async confirmBooking(): Promise<void> {
-  if (this.busy || this.confirmed || !this.booking || !this.event || this.selectedSeats.length === 0) return;
-  this.error = '';
+  if (this.busy || this.confirmed || this.holdExpired || !this.booking || !this.event || this.selectedSeats.length === 0) return;  this.error = '';
   this.busy = true;
   const ticketCode = 'ET-' + crypto.randomUUID();
   try {
     this.savedTicket = await this.storage.confirm({ ...this.booking, totalPrice: this.totalPrice, discountAmount: this.discountAmount, finalTotal: this.finalTotal, isStudent: this.isStudent, ticketCode, eventTitle: this.event.title, eventDate: this.event.date, eventLocation: this.event.location });
     this.ticketCode = ticketCode;
     this.confirmed = true;
+    if (this.auth.serverMode) { try { await this.drafts.clear(); } catch { /* The hold expires on its own. */ } }
     void this.sound.success();
   } catch (error) { this.error = error instanceof Error ? error.message : 'Unable to confirm booking.'; void this.sound.error(); }
   finally { this.busy = false; }

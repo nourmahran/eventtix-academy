@@ -4,6 +4,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
 import { Component, computed, inject, signal, HostListener } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { EventService, eventEnded, seatNumber } from '../../services/event';
+import { CheckoutDraftService } from '../../../../shared/services/checkout-draft.service';
 
 @Component({
   selector: 'app-seat-selection',
@@ -15,6 +16,7 @@ import { EventService, eventEnded, seatNumber } from '../../services/event';
 export class SeatSelection {
   private readonly storage = inject(BookingStorage);
   private readonly auth = inject(AuthService);
+  private readonly drafts = inject(CheckoutDraftService);
   error = '';
   private route = inject(ActivatedRoute);
   private router = inject(Router);
@@ -75,7 +77,7 @@ finalTotal = computed(() =>
         : [...current, seat]
     );
   }
-  proceedToCheckout(): void {
+  async proceedToCheckout(): Promise<void> {
   if (this.closed || this.selectedSeats().length === 0 || !this.event) {
     return;
   }
@@ -98,6 +100,11 @@ finalTotal = computed(() =>
 
   try {
     this.storage.savePending(booking);
+    // Real accounts also hold the seats in the Laravel session (15 minutes).
+    // Demo roles have no server session, so they keep the local-only flow.
+    if (this.auth.serverMode) {
+      await this.drafts.save(this.eventId, booking.selectedSeats, booking.isStudent);
+    }
     void this.router.navigate(['/events', this.eventId, 'checkout']);
   } catch (error) { this.error = error instanceof Error ? error.message : 'Unable to save booking.'; }
 }

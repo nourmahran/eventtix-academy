@@ -3,13 +3,16 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { SeatSelection } from './seat-selection';
 
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+
 describe('SeatSelection', () => {
   let component: SeatSelection;
   let fixture: ComponentFixture<SeatSelection>;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      providers: [provideRouter([])],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
       imports: [SeatSelection]
     })
     .compileComponents();
