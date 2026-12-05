@@ -3,23 +3,38 @@
 namespace Database\Seeders;
 
 use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use RuntimeException;
 
 class DatabaseSeeder extends Seeder
 {
-    use WithoutModelEvents;
-
     /**
-     * Seed the application's database.
+     * Creates one demo account per role. Existing accounts are never changed.
      */
     public function run(): void
     {
-        // User::factory(10)->create();
+        if (! app()->environment(['local', 'testing'])) {
+            throw new RuntimeException('Demo accounts can only be seeded locally.');
+        }
 
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-        ]);
+        $password = (string) config('eventtix.demo_password');
+        if (strlen($password) < 8) {
+            throw new RuntimeException('Set EVENTTIX_DEMO_PASSWORD (at least 8 characters) before seeding.');
+        }
+
+        foreach (['admin', 'accounting', 'student'] as $role) {
+            $email = "demo-{$role}@example.test";
+            if (User::withTrashed()->where('email', $email)->exists()) {
+                continue;
+            }
+
+            (new User)->forceFill([
+                'name' => 'Demo '.ucfirst($role),
+                'username' => "demo_{$role}",
+                'email' => $email,
+                'password' => $password,
+                'role' => $role,
+            ])->save();
+        }
     }
 }
