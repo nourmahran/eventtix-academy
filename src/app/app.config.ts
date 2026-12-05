@@ -1,4 +1,5 @@
 import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { sessionExpiryInterceptor } from './core/auth/session-expiry.interceptor';
 import { feedbackInterceptor } from './core/http/feedback.interceptor';
 import { ACCOUNT_API } from './core/auth/auth.service';
 import { AccountApi } from './core/auth/account-api';
@@ -12,7 +13,7 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideRouter(routes),
-    provideHttpClient(withInterceptors([feedbackInterceptor])),
+    provideHttpClient(withInterceptors([feedbackInterceptor, sessionExpiryInterceptor])),
     { provide: ACCOUNT_API, useFactory: (http: HttpClient) => new AccountApi(http), deps: [HttpClient] }
   ]
 };

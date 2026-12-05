@@ -154,6 +154,11 @@ export class AuthService {
     this.current.set(user);
   }
 
+  /** The server no longer accepts the session, so drop the signed-in state. */
+  expireSession(): void {
+    if (this.api) this.current.set(null);
+  }
+
   async deleteProfile(password: string): Promise<void> {
     if (!this.api) throw new Error('Account deletion requires the account service.');
     await this.api.mutate('DELETE', '/api/user', { password });
