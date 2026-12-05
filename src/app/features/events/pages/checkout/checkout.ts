@@ -49,23 +49,33 @@ export class Checkout {
 
   constructor() { void this.verifyHold(); }
 
-  private async verifyHold(): Promise<void> {
-    if (!this.auth.serverMode || !this.booking) return;
+  /** Returns true only when the server still holds exactly the seats shown on this page. */
+  private async verifyHold(): Promise<boolean> {
+    if (!this.auth.serverMode || !this.booking) return true;
     this.verifying = true;
     try {
       const draft = await this.drafts.get();
-      if (!draft || draft.eventId !== this.eventId) {
+      const held = !!draft && draft.eventId === this.eventId &&
+        [...draft.seats].sort().join() === [...this.selectedSeats].sort().join();
+      if (!held) {
         this.holdExpired = true;
-        this.error = 'Your seat hold has expired. Please select your seats again.';
+        this.error = 'Your seat hold has expired or changed. Please select your seats again.';
       }
+      return held;
+    } catch {
+      // Unknown is not the same as held: block this attempt, but allow a retry.
+      this.error = 'We could not check your seat hold. Please try again.';
+      return false;
     } finally { this.verifying = false; }
   }
 
 ticketCode = '';
 
 async confirmBooking(): Promise<void> {
-  if (this.busy || this.confirmed || this.holdExpired || !this.booking || !this.event || this.selectedSeats.length === 0) return;  this.error = '';
+  if (this.busy || this.confirmed || this.holdExpired || !this.booking || !this.event || this.selectedSeats.length === 0) return;
+  this.error = '';
   this.busy = true;
+  if (this.auth.serverMode && !(await this.verifyHold())) { this.busy = false; return; }
   const ticketCode = 'ET-' + crypto.randomUUID();
   try {
     this.savedTicket = await this.storage.confirm({ ...this.booking, totalPrice: this.totalPrice, discountAmount: this.discountAmount, finalTotal: this.finalTotal, isStudent: this.isStudent, ticketCode, eventTitle: this.event.title, eventDate: this.event.date, eventLocation: this.event.location });
