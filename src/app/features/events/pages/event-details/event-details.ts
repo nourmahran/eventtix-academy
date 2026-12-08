@@ -1,8 +1,7 @@
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { EventService, Event as EventModel } from '../../services/event';
+import { EventApi, ApiEvent } from '../../services/event-api';
 
 @Component({
   selector: 'app-event-details',
@@ -12,14 +11,34 @@ import { EventService, Event as EventModel } from '../../services/event';
   styleUrl: './event-details.scss'
 })
 export class EventDetails {
-  private route = inject(ActivatedRoute);
-  private eventService = inject(EventService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly eventApi = inject(EventApi);
 
-  event = signal<EventModel | undefined>(undefined);
+  event = signal<ApiEvent | undefined>(undefined);
+  error = signal('');
 
   constructor() {
-    this.route.paramMap.pipe(takeUntilDestroyed()).subscribe(params => {
-      this.event.set(this.eventService.getEventById(Number(params.get('id'))));
+    this.route.paramMap.subscribe(params => {
+      const id = Number(params.get('id'));
+
+      if (!Number.isInteger(id) || id <= 0) {
+        this.event.set(undefined);
+        return;
+      }
+
+      this.loadEvent(id);
     });
+  }
+
+  private async loadEvent(id: number): Promise<void> {
+    try {
+      this.error.set('');
+      this.event.set(await this.eventApi.getEvent(id));
+    } catch (error) {
+      this.event.set(undefined);
+      this.error.set(
+        error instanceof Error ? error.message : 'Unable to load event.'
+      );
+    }
   }
 }
