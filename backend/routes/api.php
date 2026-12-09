@@ -1,28 +1,28 @@
-
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\BookingController;
+use App\Http\Controllers\Api\EventController;
 use App\Http\Controllers\Api\CheckoutDraftController;
 use App\Http\Controllers\Api\StudentFeeController;
+use App\Http\Controllers\Api\PayrollController;
 use Illuminate\Support\Facades\Route;
 
-Route::post('/register', [AuthController::class, 'register'])
-    ->middleware('throttle:eventtix-register');
+// Authentication
+Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:eventtix-register');
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:eventtix-login');
 
-Route::post('/login', [AuthController::class, 'login'])
-    ->middleware('throttle:eventtix-login');
+// Public Events
+Route::get('/events', [EventController::class, 'index']);
+Route::get('/events/{event}', [EventController::class, 'show']);
 
 Route::middleware('auth:sanctum')->group(function () {
 
-    // Authentication and user management
+    // User Management
     Route::get('/user', [AuthController::class, 'show']);
     Route::patch('/user', [AuthController::class, 'update']);
-
-    Route::delete('/user', [AuthController::class, 'destroy'])
-        ->middleware('throttle:5,1');
-
-    Route::post('/user/event-updates-subscription', [AuthController::class, 'subscribe'])
-        ->middleware('throttle:5,1');
+    Route::delete('/user', [AuthController::class, 'destroy'])->middleware('throttle:5,1');
+    Route::post('/user/event-updates-subscription', [AuthController::class, 'subscribe'])->middleware('throttle:5,1');
 
     Route::get('/students/by-username/{username}', [AuthController::class, 'lookupStudent'])
         ->where('username', '[A-Za-z0-9_]{3,30}')
@@ -30,38 +30,51 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::post('/logout', [AuthController::class, 'logout']);
 
-    // Student Fees: students can access only their own records.
+    // Bookings
+    Route::post('/bookings', [BookingController::class, 'store']);
+    Route::get('/bookings', [BookingController::class, 'index']);
+    Route::get('/bookings/{booking}', [BookingController::class, 'show']);
+    Route::delete('/bookings/{booking}', [BookingController::class, 'cancel']);
+
+    // Event Management
+    Route::middleware('can:manage-events')->group(function () {
+        Route::post('/events', [EventController::class, 'store']);
+        Route::put('/events/{event}', [EventController::class, 'update']);
+        Route::delete('/events/{event}', [EventController::class, 'destroy']);
+    });
+
+    // Student Fees - Students can access their own records
     Route::get('/my-fees', [StudentFeeController::class, 'myFees']);
 
-    // Finance management: Admin and Accounting only.
-    Route::middleware('can:manage-finance')
-        ->prefix('finance')
-        ->group(function () {
+    // Finance Management - Admin and Accounting
+    Route::middleware('can:manage-finance')->prefix('finance')->group(function () {
 
-            Route::get('/summary', [StudentFeeController::class, 'summary']);
+        // Student Fees
+        Route::get('/summary', [StudentFeeController::class, 'summary']);
+        Route::get('/students', [StudentFeeController::class, 'index']);
+        Route::post('/students', [StudentFeeController::class, 'store']);
+        Route::get('/students/{student}', [StudentFeeController::class, 'show']);
+        Route::post('/students/{student}/link-account', [StudentFeeController::class, 'linkAccount']);
+        Route::post('/invoices', [StudentFeeController::class, 'storeInvoice']);
+        Route::post('/invoices/{invoice}/payments', [StudentFeeController::class, 'storePayment']);
 
-            Route::get('/students', [StudentFeeController::class, 'index']);
-            Route::post('/students', [StudentFeeController::class, 'store']);
-            Route::get('/students/{student}', [StudentFeeController::class, 'show']);
+        // Staff Payroll
+        Route::get('/payroll', [PayrollController::class, 'index']);
+        Route::post('/payroll/employees', [PayrollController::class, 'storeEmployee']);
+        Route::put('/payroll/employees/{employee}', [PayrollController::class, 'updateEmployee']);
+        Route::post('/payroll/employees/{employee}/event-allowances', [
+            PayrollController::class,
+            'storeEventAllowance'
+        ]);
 
-            Route::post('/students/{student}/link-account', [
-                StudentFeeController::class,
-                'linkAccount'
-            ]);
-
-            Route::post('/invoices', [
-                StudentFeeController::class,
-                'storeInvoice'
-            ]);
-
-            Route::post('/invoices/{invoice}/payments', [
-                StudentFeeController::class,
-                'storePayment'
-            ]);
-        });
+        Route::post('/payroll/runs', [PayrollController::class, 'generatePayroll']);
+        Route::get('/payroll/runs', [PayrollController::class, 'payrollHistory']);
+        Route::get('/payroll/runs/{payrollRun}', [PayrollController::class, 'showPayroll']);
+        Route::post('/payroll/items/{payrollItem}/payments', [PayrollController::class, 'storeSalaryPayment']);
+    });
 });
 
-// Checkout draft
+// Checkout Draft
 Route::middleware(['auth:sanctum', 'throttle:60,1'])
     ->prefix('checkout-draft')
     ->controller(CheckoutDraftController::class)
