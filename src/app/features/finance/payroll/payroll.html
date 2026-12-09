@@ -1,26 +1,43 @@
-@if (error) { <p class="error-banner" role="alert">{{ error }}</p> }
+
+@if (error) {
+  <p class="error-banner" role="alert">{{ error }}</p>
+}
+
+@if (successMessage) {
+  <p class="success-message" role="status">{{ successMessage }}</p>
+}
+
+@if (loading) {
+  <p role="status">Loading payroll records...</p>
+}
 
 <div class="payroll-page">
 
-  <!-- Header -->
+  <!-- HEADER -->
   <header class="page-header">
     <div>
       <h1>Staff Payroll</h1>
-      <p>Manage staff salaries, allowances and deductions.</p>
+      <p>Manage staff salaries, allowances and monthly payments.</p>
     </div>
 
     <div class="header-actions">
-      <button class="secondary-btn" (click)="exportReport()">
+      <button
+        class="secondary-btn"
+        (click)="exportReport()"
+        [disabled]="loading || staff.length === 0">
         Download JSON Report
       </button>
 
-      <button class="primary-btn" (click)="openAddStaff()">
+      <button
+        class="primary-btn"
+        (click)="openAddStaff()"
+        [disabled]="loading">
         + Add Staff
       </button>
     </div>
   </header>
 
-  <!-- Month Selection -->
+  <!-- MONTH SELECTION -->
   <section class="month-section">
     <label for="payroll-month">Payroll Month</label>
 
@@ -30,15 +47,35 @@
       name="payrollMonth"
       [(ngModel)]="selectedMonth"
     />
+
+    <button
+      class="primary-btn"
+      (click)="generatePayroll()"
+      [disabled]="loading || saving || staff.length === 0 || !!existingMonthlyRun">
+      {{ saving ? 'Processing...' :
+         existingMonthlyRun ? 'Payroll Already Generated' :
+         'Generate Monthly Payroll' }}
+    </button>
+
+    @if (existingMonthlyRun) {
+      <p class="info-message">
+        Payroll for this month has already been generated.
+        <button
+          class="action-btn"
+          (click)="viewPayrollRun(existingMonthlyRun.id)">
+          View Payroll
+        </button>
+      </p>
+    }
   </section>
 
-  <!-- Summary Cards -->
+  <!-- SUMMARY CARDS -->
   <section class="summary-cards">
 
     <div class="summary-card">
-      <p>Total Monthly Payroll</p>
-      <h2>EGP {{ totalPayroll | number }}</h2>
-      <span>Total net salaries</span>
+      <p>Estimated Monthly Payroll</p>
+      <h2>EGP {{ totalPayroll | number:'1.2-2' }}</h2>
+      <span>Based on current staff salaries</span>
     </div>
 
     <div class="summary-card">
@@ -49,31 +86,30 @@
 
     <div class="summary-card">
       <p>Total Allowances</p>
-      <h2>EGP {{ totalAllowances | number }}</h2>
+      <h2>EGP {{ totalAllowances | number:'1.2-2' }}</h2>
       <span>Regular + event allowances</span>
     </div>
 
     <div class="summary-card">
       <p>Total Deductions</p>
-      <h2>EGP {{ totalDeductions | number }}</h2>
+      <h2>EGP {{ totalDeductions | number:'1.2-2' }}</h2>
       <span>Monthly deductions</span>
     </div>
 
   </section>
 
-  <!-- Add/Edit Staff Form -->
+  <!-- ADD / EDIT STAFF -->
   @if (showStaffForm) {
     <section class="form-section">
 
       <div class="section-header">
-        <h2>
-          {{ editingStaffId ? 'Edit Staff' : 'Add Staff' }}
-        </h2>
+        <h2>{{ editingStaffId ? 'Edit Staff' : 'Add Staff' }}</h2>
 
         <button
           type="button"
           class="secondary-btn"
-          (click)="showStaffForm = false">
+          (click)="showStaffForm = false"
+          [disabled]="saving">
           Cancel
         </button>
       </div>
@@ -84,7 +120,8 @@
 
           <div class="form-group">
             <label for="field-staffName">Staff Name</label>
-            <input id="field-staffName"
+            <input
+              id="field-staffName"
               type="text"
               name="staffName"
               [(ngModel)]="formName"
@@ -94,7 +131,8 @@
 
           <div class="form-group">
             <label for="field-position">Position</label>
-            <input id="field-position"
+            <input
+              id="field-position"
               type="text"
               name="position"
               [(ngModel)]="formPosition"
@@ -104,7 +142,8 @@
 
           <div class="form-group">
             <label for="field-salary">Basic Salary (EGP)</label>
-            <input id="field-salary"
+            <input
+              id="field-salary"
               type="number"
               name="salary"
               min="0"
@@ -115,7 +154,8 @@
 
           <div class="form-group">
             <label for="field-allowances">Allowances (EGP)</label>
-            <input id="field-allowances"
+            <input
+              id="field-allowances"
               type="number"
               name="allowances"
               min="0"
@@ -126,7 +166,8 @@
 
           <div class="form-group">
             <label for="field-deductions">Deductions (EGP)</label>
-            <input id="field-deductions"
+            <input
+              id="field-deductions"
               type="number"
               name="deductions"
               min="0"
@@ -137,27 +178,31 @@
 
         </div>
 
-        <button type="submit" class="primary-btn">
-          Save Staff
+        <button
+          type="submit"
+          class="primary-btn"
+          [disabled]="saving">
+          {{ saving ? 'Saving...' : 'Save Staff' }}
         </button>
 
       </form>
     </section>
   }
 
-  <!-- Staff Payroll Table -->
+  <!-- STAFF SALARY RECORDS -->
   <section class="records-section">
 
     <div class="section-header">
       <div>
         <h2>Staff Salary Records</h2>
-        <p>Monthly salaries and net payment calculations.</p>
+        <p>Current salaries and net payment calculations.</p>
       </div>
     </div>
 
-    <div class="table-container" tabindex="0" role="region" aria-label="Scrollable records">
-      <table>
+    <div class="table-container" tabindex="0" role="region"
+      aria-label="Staff salary records">
 
+      <table>
         <thead>
           <tr>
             <th>Staff Name</th>
@@ -172,50 +217,43 @@
         </thead>
 
         <tbody>
-
           @for (member of staff; track member.id) {
             <tr>
               <td>{{ member.name }}</td>
               <td>{{ member.position }}</td>
               <td class="numeric">{{ member.basicSalary | number }}</td>
               <td class="numeric">{{ member.allowances | number }}</td>
-
               <td class="numeric">
                 {{ getEventAllowance(member) | number }}
               </td>
-
               <td class="numeric">{{ member.deductions | number }}</td>
-
               <td class="net-salary">
                 EGP {{ getNetSalary(member) | number }}
               </td>
-
               <td>
                 <button
                   class="action-btn"
-                  (click)="editStaff(member)">
+                  (click)="editStaff(member)"
+                  [disabled]="saving">
                   Edit
                 </button>
               </td>
             </tr>
           }
 
-          @if (staff.length === 0) {
+          @if (!loading && staff.length === 0) {
             <tr>
               <td colspan="8" class="empty-state">
                 No staff records available.
               </td>
             </tr>
           }
-
         </tbody>
-
       </table>
     </div>
-
   </section>
 
-  <!-- Event Allowances -->
+  <!-- EVENT ALLOWANCES -->
   <section class="records-section">
 
     <div class="section-header">
@@ -226,39 +264,35 @@
 
       <button
         class="primary-btn"
-        (click)="showEventForm = !showEventForm">
+        (click)="showEventForm = !showEventForm"
+        [disabled]="loading || saving">
         + Add Event Allowance
       </button>
     </div>
 
     @if (showEventForm) {
-      <form
-        class="event-form"
-        (ngSubmit)="addEventAllowance()">
+      <form class="event-form" (ngSubmit)="addEventAllowance()">
 
         <div class="form-grid">
 
           <div class="form-group">
             <label for="field-eventStaff">Select Staff</label>
-
-            <select id="field-eventStaff"
+            <select
+              id="field-eventStaff"
               name="eventStaff"
               [(ngModel)]="selectedStaffId"
               required>
-
               <option value="" disabled>Select employee</option>
-
               @for (member of staff; track member.id) {
-                <option [value]="member.id">
-                  {{ member.name }}
-                </option>
+                <option [value]="member.id">{{ member.name }}</option>
               }
             </select>
           </div>
 
           <div class="form-group">
             <label for="field-eventName">Event Name</label>
-            <input id="field-eventName"
+            <input
+              id="field-eventName"
               type="text"
               name="eventName"
               placeholder="e.g. Music Concert"
@@ -269,7 +303,8 @@
 
           <div class="form-group">
             <label for="field-eventAmount">Allowance Amount (EGP)</label>
-            <input id="field-eventAmount"
+            <input
+              id="field-eventAmount"
               type="number"
               name="eventAmount"
               min="1"
@@ -280,17 +315,20 @@
 
         </div>
 
-        <button type="submit" class="primary-btn">
+        <button
+          type="submit"
+          class="primary-btn"
+          [disabled]="saving">
           Save Allowance
         </button>
 
       </form>
     }
 
-    <!-- Recorded Event Allowances -->
-    <div class="table-container" tabindex="0" role="region" aria-label="Scrollable records">
-      <table>
+    <div class="table-container" tabindex="0" role="region"
+      aria-label="Event allowances">
 
+      <table>
         <thead>
           <tr>
             <th>Staff Member</th>
@@ -301,23 +339,344 @@
         </thead>
 
         <tbody>
-
           @for (member of staff; track member.id) {
             @for (allowance of member.eventAllowances; track $index) {
               <tr>
                 <td>{{ member.name }}</td>
                 <td>{{ allowance.eventName }}</td>
                 <td>{{ allowance.month }}</td>
-                <td class="numeric">EGP {{ allowance.amount | number }}</td>
+                <td class="numeric">
+                  EGP {{ allowance.amount | number }}
+                </td>
               </tr>
             }
           }
 
+          @if (!loading && hasNoEventAllowances) {
+            <tr>
+              <td colspan="4" class="empty-state">
+                No event allowances recorded.
+              </td>
+            </tr>
+          }
         </tbody>
-
       </table>
     </div>
-
   </section>
+
+  <!-- PAYROLL HISTORY -->
+  <section class="records-section">
+
+    <div class="section-header">
+      <div>
+        <h2>Payroll History</h2>
+        <p>Previously generated monthly payroll records.</p>
+      </div>
+
+      <button
+        class="secondary-btn"
+        (click)="loadRuns()"
+        [disabled]="loading">
+        Refresh History
+      </button>
+    </div>
+
+    <div class="table-container" tabindex="0" role="region"
+      aria-label="Payroll history">
+
+      <table>
+        <thead>
+          <tr>
+            <th>Month</th>
+            <th>Employees</th>
+            <th>Total Basic Salary</th>
+            <th>Total Allowances</th>
+            <th>Total Deductions</th>
+            <th>Net Payroll</th>
+            <th>Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          @for (run of payrollRuns; track run.id) {
+            <tr>
+              <td>{{ run.month }}</td>
+              <td>{{ run.totalEmployees }}</td>
+              <td>EGP {{ run.totalBasicSalary | number }}</td>
+              <td>EGP {{ run.totalAllowances | number }}</td>
+              <td>EGP {{ run.totalDeductions | number }}</td>
+              <td class="net-salary">
+                EGP {{ run.totalNetSalary | number }}
+              </td>
+              <td>
+                <span class="status-badge">{{ run.status }}</span>
+              </td>
+              <td>
+                <button
+                  class="action-btn"
+                  (click)="viewPayrollRun(run.id)"
+                  [disabled]="loading">
+                  View Details
+                </button>
+              </td>
+            </tr>
+          }
+
+          @if (!loading && payrollRuns.length === 0) {
+            <tr>
+              <td colspan="8" class="empty-state">
+                No payroll history available yet.
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- SELECTED PAYROLL RUN DETAILS -->
+  @if (selectedRun) {
+    <section class="records-section">
+
+      <div class="section-header">
+        <div>
+          <h2>Payroll Details — {{ selectedRun.month }}</h2>
+          <p>
+            Generated:
+            {{ selectedRun.generatedAt | date:'medium' }}
+          </p>
+        </div>
+
+        <button
+          class="secondary-btn"
+          (click)="closePayrollDetails()">
+          Close Details
+        </button>
+      </div>
+
+      <section class="summary-cards">
+
+        <div class="summary-card">
+          <p>Total Employees</p>
+          <h2>{{ selectedRun.totalEmployees }}</h2>
+        </div>
+
+        <div class="summary-card">
+          <p>Net Payroll</p>
+          <h2>EGP {{ selectedRun.totalNetSalary | number }}</h2>
+        </div>
+
+        <div class="summary-card">
+          <p>Allowances</p>
+          <h2>EGP {{ selectedRun.totalAllowances | number }}</h2>
+        </div>
+
+        <div class="summary-card">
+          <p>Status</p>
+          <h2>{{ selectedRun.status }}</h2>
+        </div>
+
+      </section>
+
+      <h3>Employee Payment Records</h3>
+
+      <div class="table-container" tabindex="0" role="region"
+        aria-label="Employee payroll details">
+
+        <table>
+          <thead>
+            <tr>
+              <th>Employee</th>
+              <th>Position</th>
+              <th>Basic Salary</th>
+              <th>Allowances</th>
+              <th>Deductions</th>
+              <th>Net Salary</th>
+              <th>Paid</th>
+              <th>Remaining</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            @for (item of selectedRun.items; track item.id) {
+              <tr>
+                <td>{{ item.employeeName }}</td>
+                <td>{{ item.position }}</td>
+                <td>EGP {{ item.basicSalary | number }}</td>
+                <td>
+                  EGP {{
+                    item.regularAllowances + item.eventAllowances | number
+                  }}
+                </td>
+                <td>EGP {{ item.deductions | number }}</td>
+                <td>EGP {{ item.netSalary | number }}</td>
+                <td>EGP {{ item.paidAmount | number }}</td>
+                <td>EGP {{ item.remainingAmount | number }}</td>
+                <td>
+                  <span class="status-badge">
+                    {{ item.paymentStatus }}
+                  </span>
+                </td>
+                <td>
+                  @if (item.remainingAmount > 0) {
+                    <button
+                      class="primary-btn"
+                      (click)="openPaymentForm(item)">
+                      Record Payment
+                    </button>
+                  } @else {
+                    <span>Completed</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <!-- INDIVIDUAL PAYMENT HISTORY -->
+      <h3>Salary Payment History</h3>
+
+      @for (item of selectedRun.items; track item.id) {
+        @if (item.payments.length > 0) {
+          <h4>{{ item.employeeName }}</h4>
+
+          <div class="table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th>Payment Date</th>
+                  <th>Amount</th>
+                  <th>Method</th>
+                  <th>Reference</th>
+                  <th>Notes</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                @for (payment of item.payments; track payment.id) {
+                  <tr>
+                    <td>{{ payment.paid_at | date:'mediumDate' }}</td>
+                    <td>EGP {{ payment.amount | number }}</td>
+                    <td>{{ payment.payment_method }}</td>
+                    <td>{{ payment.reference_number || '-' }}</td>
+                    <td>{{ payment.notes || '-' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      }
+
+      @if (selectedRun.items.length === 0) {
+        <p class="empty-state">No employee records in this payroll run.</p>
+      }
+
+    </section>
+  }
+
+  <!-- RECORD PAYMENT FORM -->
+  @if (showPaymentForm && selectedPaymentItem) {
+    <section class="form-section">
+
+      <div class="section-header">
+        <div>
+          <h2>Record Salary Payment</h2>
+          <p>{{ selectedPaymentItem.employeeName }}</p>
+        </div>
+
+        <button
+          type="button"
+          class="secondary-btn"
+          (click)="closePaymentForm()"
+          [disabled]="saving">
+          Cancel
+        </button>
+      </div>
+
+      <p>
+        Remaining balance:
+        <strong>EGP {{ paymentRemaining | number:'1.2-2' }}</strong>
+      </p>
+
+      <form (ngSubmit)="recordSalaryPayment()">
+
+        <div class="form-grid">
+
+          <div class="form-group">
+            <label for="payment-amount">Payment Amount (EGP)</label>
+            <input
+              id="payment-amount"
+              type="number"
+              name="paymentAmount"
+              min="0.01"
+              [max]="paymentRemaining"
+              step="0.01"
+              [(ngModel)]="paymentAmount"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="payment-date">Payment Date</label>
+            <input
+              id="payment-date"
+              type="date"
+              name="paymentDate"
+              [(ngModel)]="paymentDate"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="payment-method">Payment Method</label>
+            <select
+              id="payment-method"
+              name="paymentMethod"
+              [(ngModel)]="paymentMethod"
+              required>
+              <option value="Bank Transfer">Bank Transfer</option>
+              <option value="Cash">Cash</option>
+              <option value="Mobile Wallet">Mobile Wallet</option>
+              <option value="Cheque">Cheque</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="payment-reference">Reference Number</label>
+            <input
+              id="payment-reference"
+              type="text"
+              name="paymentReference"
+              [(ngModel)]="paymentReference"
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="payment-notes">Notes</label>
+            <input
+              id="payment-notes"
+              type="text"
+              name="paymentNotes"
+              [(ngModel)]="paymentNotes"
+            />
+          </div>
+
+        </div>
+
+        <button
+          type="submit"
+          class="primary-btn"
+          [disabled]="saving">
+          {{ saving ? 'Recording...' : 'Confirm Payment' }}
+        </button>
+
+      </form>
+    </section>
+  }
 
 </div>
