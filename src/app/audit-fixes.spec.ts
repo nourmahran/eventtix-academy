@@ -111,8 +111,8 @@ describe('Audit fixes: feedback and reports', () => {
     localStorage.removeItem('eventtix.payroll.v1');
     const payroll = new Payroll();
     payroll.staff = [
-      { id: 'a', name: 'A', position: 'P', basicSalary: 0.1, allowances: 0, deductions: 0, eventAllowances: [] },
-      { id: 'b', name: 'B', position: 'P', basicSalary: 0.2, allowances: 0, deductions: 0, eventAllowances: [] }
+      { id: 'a', databaseId: 1, name: 'A', position: 'P', basicSalary: 0.1, allowances: 0, deductions: 0, eventAllowances: [] },
+      { id: 'b', databaseId: 2, name: 'B', position: 'P', basicSalary: 0.2, allowances: 0, deductions: 0, eventAllowances: [] }
     ];
     let blob: Blob | undefined;
     spyOn(URL, 'createObjectURL').and.callFake((b: Blob | MediaSource) => { blob = b as Blob; return 'blob:test'; });
