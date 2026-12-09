@@ -34,7 +34,7 @@ describe('Comprehensive audit regressions', () => {
   });
   it('exports monetary salary results rounded to cents', () => {
     const payroll=new Payroll();
-    const staff={id:'test',name:'Test',position:'Tutor',basicSalary:0.1,allowances:0.2,deductions:0,eventAllowances:[]};
+    const staff={id:'test',databaseId:0,name:'Test',position:'Tutor',basicSalary:0.1,allowances:0.2,deductions:0,eventAllowances:[]};
     expect(payroll.getNetSalary(staff)).toBe(0.3);
   });
 });

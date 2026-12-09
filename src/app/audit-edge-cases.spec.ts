@@ -42,7 +42,7 @@ describe('Audit edge cases', () => {
   });
   it('handles zero salary and cumulative monthly allowances with cent precision',()=>{
     const payroll=new Payroll();payroll.selectedMonth='2026-11';
-    const staff={id:'zero',name:'Zero',position:'Tutor',basicSalary:0,allowances:0,deductions:0,eventAllowances:[{eventName:'One',amount:0.1,month:'2026-11'},{eventName:'Two',amount:0.2,month:'2026-11'},{eventName:'Next',amount:500,month:'2026-12'}]};
+    const staff={id:'zero',databaseId:0,name:'Zero',position:'Tutor',basicSalary:0,allowances:0,deductions:0,eventAllowances:[{eventName:'One',amount:0.1,month:'2026-11'},{eventName:'Two',amount:0.2,month:'2026-11'},{eventName:'Next',amount:500,month:'2026-12'}]};
     expect(payroll.getNetSalary(staff)).toBe(0.3);payroll.selectedMonth='2027-01';expect(payroll.getNetSalary(staff)).toBe(0);
     const before=payroll.staff.length;payroll.formName='Negative';payroll.formPosition='Tutor';payroll.formSalary=-1;payroll.saveStaff();expect(payroll.staff.length).toBe(before);
   });

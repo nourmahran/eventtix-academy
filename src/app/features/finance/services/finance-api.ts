@@ -137,7 +137,7 @@ export class FinanceApi {
 
   private readonly http = inject(HttpClient);
 
-  private readonly baseUrl = 'http://127.0.0.1:8183';
+  private readonly baseUrl = '';
 
   // ==================== STUDENT FEES ====================
 
