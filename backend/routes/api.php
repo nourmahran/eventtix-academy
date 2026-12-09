@@ -43,10 +43,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('/events/{event}', [EventController::class, 'destroy']);
     });
 
-    // Student Fees - Students can access their own records
+    // Student Fees
     Route::get('/my-fees', [StudentFeeController::class, 'myFees']);
 
-    // Finance Management - Admin and Accounting
+    // Finance Management
     Route::middleware('can:manage-finance')->prefix('finance')->group(function () {
 
         // Student Fees
@@ -67,10 +67,16 @@ Route::middleware('auth:sanctum')->group(function () {
             'storeEventAllowance'
         ]);
 
+        // Payroll Generation and History
         Route::post('/payroll/runs', [PayrollController::class, 'generatePayroll']);
         Route::get('/payroll/runs', [PayrollController::class, 'payrollHistory']);
         Route::get('/payroll/runs/{payrollRun}', [PayrollController::class, 'showPayroll']);
-        Route::post('/payroll/items/{payrollItem}/payments', [PayrollController::class, 'storeSalaryPayment']);
+
+        // Salary Payments
+        Route::post('/payroll/items/{payrollItem}/payments', [
+            PayrollController::class,
+            'storeSalaryPayment'
+        ]);
     });
 });
 
