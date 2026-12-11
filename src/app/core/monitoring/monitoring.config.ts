@@ -1,0 +1,1 @@
+export const MONITORING_APP_ID = 'vb8sng/eventtix';
