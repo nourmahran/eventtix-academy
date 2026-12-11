@@ -24,6 +24,7 @@ export class MonitoringService {
   start(appId: string = MONITORING_APP_ID): void {
     if (this.started || !appId) return;
     this.started = true;
+        console.log('[monitoring] started with', appId);
     this.sdk.init(appId, {
       dom: { inputSanitizer: true },
       network: {
