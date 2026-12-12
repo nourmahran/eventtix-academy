@@ -1,6 +1,8 @@
 import { LocalRecord, money, text } from '../../../shared/services/local-record';
 
-import { Injectable, signal } from '@angular/core';
+import { Injectable, Injector, inject, signal } from '@angular/core';
+import { AuthService } from '../../../core/auth/auth.service';
+import { ApiEvent, EventApi, EventPayload } from './event-api';
 
 export interface Event {
   id: number;
@@ -14,6 +16,32 @@ export interface Event {
   time?: string;
   capacity?: number;
 }
+
+export const fromApiEvent = (event: ApiEvent): Event => ({
+  id: event.id,
+  title: event.title,
+  category: event.category,
+  date: String(event.date).slice(0, 10),
+  time: event.time ? String(event.time).slice(0, 5) : '',
+  location: event.location,
+  price: Number(event.price),
+  image: event.image ?? '',
+  description: event.description ?? '',
+  capacity: event.capacity
+});
+
+const toPayload = (event: Event): EventPayload => ({
+  title: event.title.trim(),
+  category: event.category,
+  status: 'published',
+  date: event.date,
+  time: event.time ? event.time : null,
+  location: event.location.trim(),
+  price: Number(event.price),
+  image: event.image?.trim() ? event.image.trim() : null,
+  description: event.description?.trim() ? event.description.trim() : 'No description provided.',
+  capacity: event.capacity ?? 40
+});
 
 export const seatNumber = (seat: string): number => (seat.charCodeAt(0) - 65) * 8 + Number(seat.slice(1));
 export const eventEnded = (event: Event): boolean => {
@@ -78,6 +106,33 @@ export class EventService {
   readonly error = this.record.error;
   private events = signal<Event[]>(this.record.value);
 
+
+  private readonly injector = inject(Injector);
+
+  /** True when the app talks to the Laravel API (the events then live in MySQL). */
+  get serverMode(): boolean {
+    try { return this.injector.get(AuthService).serverMode; } catch { return false; }
+  }
+
+  /** Loads the published events from the server. Offline or demo mode keeps the local copy. */
+  async sync(): Promise<void> {
+    if (!this.serverMode) return;
+    try {
+      this.events.set((await this.injector.get(EventApi).getEvents()).map(fromApiEvent));
+    } catch { /* keep what we already have */ }
+  }
+
+  async saveOnServer(event: Event, creating: boolean): Promise<void> {
+    const api = this.injector.get(EventApi);
+    if (creating) await api.createEvent(toPayload(event));
+    else await api.updateEvent(event.id, toPayload(event));
+    await this.sync();
+  }
+
+  async removeOnServer(id: number): Promise<void> {
+    await this.injector.get(EventApi).deleteEvent(id);
+    await this.sync();
+  }
 
   getEvents(): Event[] {
     return this.events();

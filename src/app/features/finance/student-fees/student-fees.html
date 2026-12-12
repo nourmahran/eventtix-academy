@@ -1,4 +1,11 @@
-@if (error) { <p class="error-banner" role="alert">{{ error }}</p> }
+
+@if (error) {
+  <p class="error-banner" role="alert">{{ error }}</p>
+}
+
+@if (loading) {
+  <p role="status">Loading student fee records...</p>
+}
 
 <div class="fees-page">
 
@@ -11,6 +18,7 @@
 
     <button
       class="primary-btn"
+      [disabled]="loading"
       (click)="showInvoiceForm = true">
       + Create Invoice
     </button>
@@ -41,7 +49,8 @@
           <div class="form-group">
             <label for="field-student">Student</label>
 
-            <select id="field-student"
+            <select
+              id="field-student"
               name="student"
               [(ngModel)]="invoiceStudentId"
               required>
@@ -53,14 +62,14 @@
                   {{ student.name }} - {{ student.id }}
                 </option>
               }
-
             </select>
           </div>
 
           <div class="form-group">
             <label for="field-description">Invoice Description</label>
 
-            <input id="field-description"
+            <input
+              id="field-description"
               type="text"
               name="description"
               placeholder="e.g. Semester tuition fees"
@@ -72,7 +81,8 @@
           <div class="form-group">
             <label for="field-amount">Amount (EGP)</label>
 
-            <input id="field-amount"
+            <input
+              id="field-amount"
               type="number"
               name="amount"
               min="1"
@@ -85,7 +95,8 @@
           <div class="form-group">
             <label for="field-dueDate">Due Date</label>
 
-            <input id="field-dueDate"
+            <input
+              id="field-dueDate"
               type="date"
               name="dueDate"
               [(ngModel)]="invoiceDueDate"
@@ -95,8 +106,11 @@
 
         </div>
 
-        <button type="submit" class="primary-btn">
-          Generate Invoice
+        <button
+          type="submit"
+          class="primary-btn"
+          [disabled]="saving">
+          {{ saving ? 'Creating...' : 'Generate Invoice' }}
         </button>
 
       </form>
@@ -148,12 +162,14 @@
 
       <input
         type="text"
-        aria-label="Search students" placeholder="Search by student name or ID..."
+        aria-label="Search students"
+        placeholder="Search by student name or ID..."
         [value]="searchTerm"
         (input)="searchTerm = $any($event.target).value"
       />
 
-      <select aria-label="Payment status"
+      <select
+        aria-label="Payment status"
         [value]="selectedStatus"
         (change)="selectedStatus = $any($event.target).value">
 
@@ -167,7 +183,11 @@
     </div>
 
     <!-- Students Table -->
-    <div class="table-container" tabindex="0" role="region" aria-label="Scrollable records">
+    <div
+      class="table-container"
+      tabindex="0"
+      role="region"
+      aria-label="Scrollable records">
 
       <table>
 
@@ -207,7 +227,11 @@
               </td>
 
               <td>
-                <button class="action-btn" (click)="viewStudent(student.id); studentDialog.showModal()">View</button>
+                <button
+                  class="action-btn"
+                  (click)="viewStudent(student.id); studentDialog.showModal()">
+                  View
+                </button>
               </td>
             </tr>
           }
@@ -215,7 +239,7 @@
           @if (filteredStudents.length === 0) {
             <tr>
               <td colspan="7" class="empty-state">
-                No students found.
+                {{ loading ? 'Loading students...' : 'No students found.' }}
               </td>
             </tr>
           }
@@ -238,7 +262,11 @@
       </div>
     </div>
 
-    <div class="table-container" tabindex="0" role="region" aria-label="Scrollable records">
+    <div
+      class="table-container"
+      tabindex="0"
+      role="region"
+      aria-label="Scrollable records">
 
       <table>
 
@@ -269,17 +297,19 @@
                 <span
                   class="status"
                   [class.paid]="invoice.status === 'Paid'"
+                  [class.partial]="invoice.status === 'Partial'"
                   [class.unpaid]="invoice.status === 'Unpaid'">
                   {{ invoice.status }}
                 </span>
               </td>
 
               <td>
-                @if (invoice.status === 'Unpaid') {
+                @if (invoice.status !== 'Paid') {
                   <button
                     class="action-btn"
+                    [disabled]="saving"
                     (click)="recordPayment(invoice.id)">
-                    Mark as Paid
+                    {{ saving ? 'Processing...' : 'Mark as Paid' }}
                   </button>
                 } @else {
                   <span>Completed</span>
@@ -315,7 +345,11 @@
       </div>
     </div>
 
-    <div class="table-container" tabindex="0" role="region" aria-label="Scrollable records">
+    <div
+      class="table-container"
+      tabindex="0"
+      role="region"
+      aria-label="Scrollable records">
 
       <table>
 
@@ -337,17 +371,11 @@
             <tr>
 
               <td>{{ payment.id }}</td>
-
               <td>{{ payment.studentName }}</td>
-
               <td>{{ payment.studentId }}</td>
-
               <td>{{ payment.invoiceId }}</td>
-
               <td class="numeric">EGP {{ payment.amount | number }}</td>
-
               <td>{{ payment.paymentDate }}</td>
-
               <td>{{ payment.paymentMethod }}</td>
 
             </tr>
@@ -371,28 +399,114 @@
 
 </div>
 
-<dialog #studentDialog class="student-dialog" aria-labelledby="student-detail-title">
+<!-- Student Details Dialog -->
+<dialog
+  #studentDialog
+  class="student-dialog"
+  aria-labelledby="student-detail-title">
+
   @if (selectedStudent; as student) {
-    <button class="action-btn close-detail" type="button" (click)="studentDialog.close()">Close details</button>
-    <h2 id="student-detail-title">{{ student.name }}</h2><p>Student ID: {{ student.id }}</p>
-    <p>Fees: EGP {{ student.totalFees | number }} · Paid: EGP {{ student.paidAmount | number }}</p>
-    <p><strong>Remaining: EGP {{ student.totalFees - student.paidAmount | number }}</strong> · {{ student.status }}</p>
+
+    <button
+      class="action-btn close-detail"
+      type="button"
+      (click)="studentDialog.close()">
+      Close details
+    </button>
+
+    <h2 id="student-detail-title">{{ student.name }}</h2>
+
+    <p>Student ID: {{ student.id }}</p>
+
+    <p>
+      Fees: EGP {{ student.totalFees | number }}
+      · Paid: EGP {{ student.paidAmount | number }}
+    </p>
+
+    <p>
+      <strong>
+        Remaining: EGP {{ student.totalFees - student.paidAmount | number }}
+      </strong>
+      · {{ student.status }}
+    </p>
+
+    <!-- Student Account Access -->
     <h3>Student account access</h3>
-    <p>Assign this record to a registered username in this browser. Leave blank to remove the link.</p>
+
+    <p>
+      Assign this record to a registered student username.
+      Leave blank to remove the link.
+    </p>
+
     <label for="fee-account-username">Registered username</label>
-    <input id="fee-account-username" [(ngModel)]="accountUsername" autocomplete="off">
-    <button class="action-btn" type="button" (click)="linkAccount()">Save account link</button>
-    @if (accountLinkMessage) { <p role="status">{{ accountLinkMessage }}</p> }
+
+    <input
+      id="fee-account-username"
+      [(ngModel)]="accountUsername"
+      autocomplete="off">
+
+    <button
+      class="action-btn"
+      type="button"
+      [disabled]="accountLinkBusy"
+      (click)="linkAccount()">
+      {{ accountLinkBusy ? 'Saving...' : 'Save account link' }}
+    </button>
+
+    @if (accountLinkMessage) {
+      <p role="status">{{ accountLinkMessage }}</p>
+    }
+
+    <!-- Student Invoices -->
     <h3>Invoices</h3>
+
     @for (invoice of studentInvoices; track invoice.id) {
-      <article><strong>{{ invoice.description }}</strong><p>{{ invoice.id }} · Due {{ invoice.dueDate }}</p>
-      <p>EGP {{ invoice.amount | number }} · {{ invoice.status }}</p>
-      @if (invoice.status === 'Unpaid') { <button class="action-btn" (click)="recordPayment(invoice.id)">Mark as Paid</button> }</article>
-    } @empty { <p>No invoices recorded for this student.</p> }
+
+      <article>
+        <strong>{{ invoice.description }}</strong>
+
+        <p>{{ invoice.id }} · Due {{ invoice.dueDate }}</p>
+
+        <p>EGP {{ invoice.amount | number }} · {{ invoice.status }}</p>
+
+        @if (invoice.status !== 'Paid') {
+          <button
+            class="action-btn"
+            [disabled]="saving"
+            (click)="recordPayment(invoice.id)">
+            {{ saving ? 'Processing...' : 'Mark as Paid' }}
+          </button>
+        }
+      </article>
+
+    } @empty {
+      <p>No invoices recorded for this student.</p>
+    }
+
+    <!-- Payment History -->
     <h3>Payment history</h3>
+
     @for (payment of studentPayments; track payment.id) {
-      <article><strong>EGP {{ payment.amount | number }}</strong><p>{{ payment.paymentDate }} · {{ payment.paymentMethod }}</p><p>Invoice: {{ payment.invoiceId }}</p></article>
-    } @empty { <p>No itemized payments recorded. Opening balances are included in the paid total above.</p> }
-    @if (error) { <p class="error" role="alert">{{ error }}</p> }
+
+      <article>
+        <strong>EGP {{ payment.amount | number }}</strong>
+
+        <p>{{ payment.paymentDate }} · {{ payment.paymentMethod }}</p>
+
+        <p>Invoice: {{ payment.invoiceId }}</p>
+      </article>
+
+    } @empty {
+      <p>
+        No itemized payments recorded. Opening balances are included
+        in the paid total above.
+      </p>
+    }
+
+    @if (error) {
+      <p class="error" role="alert">{{ error }}</p>
+    }
+
   }
+
 </dialog>

@@ -16,7 +16,11 @@ export class TicketHistory {
   error = '';
   tickets: SavedTicket[] = [];
   constructor() {
-    try { this.tickets = inject(BookingStorage).tickets(); }
+    void this.load(inject(BookingStorage));
+  }
+
+  private async load(storage: BookingStorage): Promise<void> {
+    try { this.tickets = await storage.loadTickets(); }
     catch (error) { this.error = error instanceof Error ? error.message : 'Unable to load tickets.'; }
   }
 }

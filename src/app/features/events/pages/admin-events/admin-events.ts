@@ -24,6 +24,10 @@ export class AdminEvents {
 
   form: Event = this.emptyEvent();
 
+  constructor() {
+    void this.eventService.sync().then(() => this.events.set(this.eventService.getEvents()));
+  }
+
   emptyEvent(): Event {
     return {
       id: 0,
@@ -37,7 +41,7 @@ export class AdminEvents {
     };
   }
 
-  saveEvent(): void {
+  async saveEvent(): Promise<void> {
     if (
       !this.form.title.trim() ||
       !this.form.date ||
@@ -65,6 +69,14 @@ export class AdminEvents {
     }
 
     try {
+    if (this.eventService.serverMode) {
+      // The server checks sold seats and capacity; the page only shows its answer.
+      await this.eventService.saveOnServer(this.form, !this.editing());
+      this.events.set(this.eventService.getEvents());
+      this.cancelEdit();
+      this.error = '';
+      return;
+    }
     const reserved = this.editingId ? this.bookings.reservedSeats(this.editingId) : [];
     if (reserved.some(seat => seatNumber(seat) > (this.form.capacity ?? 40))) throw new Error('Capacity cannot exclude seats already sold.');
     if (this.editing()) {
@@ -87,6 +99,12 @@ export class AdminEvents {
   async deleteEvent(event: Event): Promise<void> {
     if (!confirm(`Delete ${event.title}? Events with sold tickets cannot be deleted.`)) return;
     try {
+      if (this.eventService.serverMode) {
+        await this.eventService.removeOnServer(event.id);
+        this.events.set(this.eventService.getEvents()); this.error = '';
+        if (this.editingId === event.id) this.cancelEdit();
+        return;
+      }
       if (!navigator.locks) throw new Error('Safe event deletion requires localhost or HTTPS.');
       await navigator.locks.request('eventtix.bookings.v2', () => {
         if (this.bookings.reservedSeats(event.id).length) throw new Error('This event has sold tickets and cannot be deleted.');

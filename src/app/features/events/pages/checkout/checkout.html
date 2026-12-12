@@ -56,11 +56,14 @@
         </div>
       </section>
 
+      @if (verifying)
+        { <app-loading-state label="Checking your seat hold…" /> }
+      
       @if (!confirmed) {
   <button
     class="confirm-button"
     type="button"
-    [disabled]="busy || !booking || selectedSeats.length === 0"
+     [disabled]="busy || verifying || holdExpired || !booking || selectedSeats.length === 0"
     (click)="confirmBooking()">
     {{ busy ? 'Confirming…' : 'Confirm Booking' }}
   </button>

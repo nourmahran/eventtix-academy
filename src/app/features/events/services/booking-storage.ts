@@ -1,9 +1,11 @@
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable, Injector } from '@angular/core';
 import { EventService, eventEnded, seatNumber } from './event';
 import { AuthService } from '../../../core/auth/auth.service';
+import { ApiBooking, EventApi } from './event-api';
 
 export interface Booking {
   eventId: number;
+  ticketTierId?: number;
   selectedSeats: string[];
   isStudent: boolean;
   totalPrice: number;
@@ -24,6 +26,9 @@ export interface SavedTicket extends Booking {
 export class BookingStorage {
   private readonly auth = inject(AuthService);
   private readonly events = inject(EventService);
+  private readonly injector = inject(Injector);
+  /** Resolved only for real accounts, so demo roles and local tests need no HTTP client. */
+  private get eventApi(): EventApi { return this.injector.get(EventApi); }
   private readonly ledgerKey = 'eventtix.bookings.v2';
   private ledger(): { owner: string; ticket: SavedTicket }[] {
     let value: unknown;
@@ -72,7 +77,9 @@ export class BookingStorage {
   }
   private valid(value: unknown): value is Booking {
     const b = value as Booking | null;
-    return !!b && Number.isInteger(b.eventId) && Array.isArray(b.selectedSeats) && b.selectedSeats.length > 0 && b.selectedSeats.every(s => typeof s === 'string' && /^[A-E][1-8]$/.test(s)) && new Set(b.selectedSeats).size === b.selectedSeats.length && typeof b.isStudent === 'boolean' && [b.totalPrice, b.discountAmount, b.finalTotal].every(n => typeof n === 'number' && Number.isFinite(n) && n >= 0);
+    return !!b && Number.isInteger(b.eventId) && (b.ticketTierId === undefined ||
+  (Number.isInteger(b.ticketTierId) && b.ticketTierId > 0)) && Array.isArray(b.selectedSeats) && b.selectedSeats.length > 0 && b.selectedSeats.every(s => typeof s === 'string' && /^[A-E][1-8]$/.test(s)) && new Set(b.selectedSeats).size === b.selectedSeats.length && typeof b.isStudent === 'boolean' && [b.totalPrice, b.discountAmount, b.finalTotal].every(n => typeof n === 'number' && Number.isFinite(n) && n >= 0);
+
   }
   pending(eventId: number): Booking | null {
     if (!this.auth.user()) return null;
@@ -81,6 +88,7 @@ export class BookingStorage {
     if (!this.valid(value)) throw new Error('The saved booking is invalid. Choose your seats again.');
     return value.eventId === eventId ? value : null;
   }
+
   savePending(booking: Booking): void {
     if (!this.valid(booking)) throw new Error('Choose valid seats before continuing.');
     try { localStorage.setItem(this.key('pending-booking'), JSON.stringify(booking)); }
@@ -97,7 +105,37 @@ export class BookingStorage {
     })) throw new Error('Ticket history is damaged and could not be loaded.');
     return [...value, ...current];
   }
+  /** Turns a booking stored in MySQL into the ticket shape the pages already display. */
+  private fromApi(booking: ApiBooking, fallback?: Pick<SavedTicket, 'eventTitle' | 'eventDate' | 'eventLocation'>): SavedTicket {
+    const seats = booking.tickets.filter(t => t.status !== 'cancelled');
+    const first = booking.tickets[0];
+    return {
+      eventId: first?.event_id ?? 0,
+      ticketTierId: first?.ticket_tier_id,
+      selectedSeats: seats.map(t => t.seat_number),
+      isStudent: Number(booking.discount_amount) > 0,
+      totalPrice: Number(booking.subtotal),
+      discountAmount: Number(booking.discount_amount),
+      finalTotal: Number(booking.total_amount),
+      ticketCode: booking.booking_reference,
+      bookedAt: booking.created_at,
+      buyerName: this.auth.user()?.fullName,
+      eventTitle: first?.event?.title ?? fallback?.eventTitle ?? 'Event',
+      eventDate: (first?.event?.date ?? fallback?.eventDate ?? '').slice(0, 10),
+      eventLocation: first?.event?.location ?? fallback?.eventLocation ?? ''
+    };
+  }
+
+  /** Real accounts read their tickets from MySQL; demo roles keep the browser-only list. */
+  async loadTickets(): Promise<SavedTicket[]> {
+    if (!this.auth.serverMode) return this.tickets();
+    if (!this.auth.user()) return [];
+    const bookings = await this.eventApi.getBookings();
+    return bookings.filter(b => b.status !== 'cancelled').map(b => this.fromApi(b)).filter(t => t.selectedSeats.length > 0);
+  }
+
   async confirm(ticket: SavedTicket): Promise<SavedTicket> {
+    if (this.auth.serverMode) return await this.confirmOnServer(ticket);
     if (!navigator.locks) throw new Error('Safe booking requires localhost or HTTPS in a browser supporting Web Locks.');
     const owner = this.auth.user()?.id;
     return await navigator.locks.request(this.ledgerKey, () => {
@@ -130,5 +168,21 @@ export class BookingStorage {
     try { localStorage.removeItem(this.key('pending-booking')); } catch { /* Storage cleanup is best effort. */ }
     return saved;
     });
+  }
+
+  /** Saves the booking in MySQL. The server re-checks seats, prices and the student discount. */
+  private async confirmOnServer(ticket: SavedTicket): Promise<SavedTicket> {
+    const pending = this.pending(ticket.eventId);
+    if (!pending || pending.selectedSeats.join(',') !== ticket.selectedSeats.join(',')) {
+      throw new Error('This booking changed or was already confirmed. Choose your seats again.');
+    }
+    if (!pending.ticketTierId) throw new Error('Ticket type is missing. Choose your seats again.');
+    const booking = await this.eventApi.createBooking({
+      event_id: ticket.eventId,
+      ticket_tier_id: pending.ticketTierId,
+      selected_seats: ticket.selectedSeats
+    });
+    try { localStorage.removeItem(this.key('pending-booking')); } catch { /* Best effort cleanup. */ }
+    return this.fromApi(booking, ticket);
   }
 }
