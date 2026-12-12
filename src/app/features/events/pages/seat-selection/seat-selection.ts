@@ -4,6 +4,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { BookingStorage } from '../../services/booking-storage';
 import { EventApi, ApiEvent, ApiTicketTier } from '../../services/event-api';
+import { CheckoutDraftService } from '../../../../shared/services/checkout-draft.service';
 
 @Component({
   selector: 'app-seat-selection',
@@ -18,6 +19,7 @@ export class SeatSelection {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly eventApi = inject(EventApi);
+  private readonly drafts = inject(CheckoutDraftService);
 
   eventId = Number(this.route.snapshot.paramMap.get('id'));
   event: ApiEvent | null = null;
@@ -130,7 +132,7 @@ export class SeatSelection {
     );
   }
 
-  proceedToCheckout(): void {
+  async proceedToCheckout(): Promise<void> {
     if (
       this.loading ||
       this.closed ||
@@ -153,6 +155,13 @@ export class SeatSelection {
 
     try {
       this.storage.savePending(booking);
+
+      // Real accounts also hold the seats in the Laravel session (15 minutes).
+      // Checkout refuses to confirm a booking without this hold.
+      if (this.auth.serverMode) {
+        await this.drafts.save(this.eventId, booking.selectedSeats, booking.isStudent);
+      }
+
       void this.router.navigate(['/events', this.eventId, 'checkout']);
     } catch (error) {
       this.error = error instanceof Error
