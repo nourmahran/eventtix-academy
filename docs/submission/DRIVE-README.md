@@ -32,7 +32,7 @@ cd backend
 composer install
 cp .env.example .env
 ```
-Edit `backend/.env`: set `DB_PASSWORD` to the password above and `EVENTTIX_DEMO_PASSWORD` to any password of 8 or more characters. Then:
+Edit `backend/.env`: set `DB_PASSWORD` to the password above and `EVENTTIX_DEMO_PASSWORD` to any password of 8 or more characters. `APP_DEBUG` is `false` in the example file, so error responses stay short. For development only, set it to `true` to see detailed errors; error responses then include stack traces, so never use it on a public server. Then:
 ```bash
 php artisan key:generate
 php artisan migrate
