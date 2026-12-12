@@ -1,10 +1,9 @@
-import { BookingStorage } from '../../services/booking-storage';
-import { AuthService } from '../../../../core/auth/auth.service';
 
-import { Component, computed, inject, signal, HostListener } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { EventService, eventEnded, seatNumber } from '../../services/event';
-import { CheckoutDraftService } from '../../../../shared/services/checkout-draft.service';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { BookingStorage } from '../../services/booking-storage';
+import { EventApi, ApiEvent, ApiTicketTier } from '../../services/event-api';
 
 @Component({
   selector: 'app-seat-selection',
@@ -16,58 +15,111 @@ import { CheckoutDraftService } from '../../../../shared/services/checkout-draft
 export class SeatSelection {
   private readonly storage = inject(BookingStorage);
   private readonly auth = inject(AuthService);
-  private readonly drafts = inject(CheckoutDraftService);
-  error = '';
-  private route = inject(ActivatedRoute);
-  private router = inject(Router);
-  private eventService = inject(EventService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly eventApi = inject(EventApi);
 
   eventId = Number(this.route.snapshot.paramMap.get('id'));
-  event = this.eventService.getEventById(this.eventId);
+  event: ApiEvent | null = null;
+  error = '';
+  loading = true;
 
   rows = ['A', 'B', 'C', 'D', 'E'];
   seatsPerRow = [1, 2, 3, 4, 5, 6, 7, 8];
 
-  bookedSeats = ['A3', 'A4', 'B2', 'C5', 'D6', 'E1'];
-  constructor() { this.refreshSeats(); }
-  @HostListener('window:storage')
-  refreshSeats(): void {
-    try {
-      this.bookedSeats = ['A3', 'A4', 'B2', 'C5', 'D6', 'E1', ...this.storage.reservedSeats(this.eventId)];
-      this.error = '';
-    } catch (error) { this.error = error instanceof Error ? error.message : 'Seat availability is unavailable.'; }
-  }
-
+  bookedSeats: string[] = [];
   selectedSeats = signal<string[]>([]);
 
-  totalPrice = computed(() =>
-    Math.round(this.selectedSeats().length * (this.event?.price ?? 0) * 100) / 100
-  );
+  constructor() {
+    void this.refreshSeats();
+  }
+
+  get ticketTier(): ApiTicketTier | undefined {
+    return this.event?.ticket_tiers[0];
+  }
+
+  get closed(): boolean {
+    if (!this.event) return true;
+
+    const eventDate = new Date(this.event.date);
+    const today = new Date();
+
+    return eventDate.getTime() < new Date(
+      today.getFullYear(),
+      today.getMonth(),
+      today.getDate()
+    ).getTime();
+  }
+
+  get availableSeats(): number {
+    return this.ticketTier?.available_seats ?? 0;
+  }
+
+  get pricePerSeat(): number {
+    return Number(this.ticketTier?.price ?? this.event?.price ?? 0);
+  }
+
+  get discountPercent(): number {
+    return Number(this.ticketTier?.student_discount_percent ?? 0);
+  }
 
   isStudent = signal(this.auth.hasRole(['student']));
 
-discountPercent = 10;
+  totalPrice = computed(() =>
+    Math.round(this.selectedSeats().length * this.pricePerSeat * 100) / 100
+  );
 
-discountAmount = computed(() =>
-  this.isStudent() && this.auth.hasRole(['student']) ? Math.round(this.totalPrice() * this.discountPercent) / 100 : 0
-);
+  discountAmount = computed(() =>
+    this.isStudent() && this.auth.hasRole(['student'])
+      ? Math.round(this.totalPrice() * this.discountPercent) / 100
+      : 0
+  );
 
-finalTotal = computed(() =>
-  Math.round((this.totalPrice() - this.discountAmount()) * 100) / 100
-);
+  finalTotal = computed(() =>
+    Math.round((this.totalPrice() - this.discountAmount()) * 100) / 100
+  );
+
+  async refreshSeats(): Promise<void> {
+    this.loading = true;
+    this.error = '';
+
+    try {
+      if (!Number.isInteger(this.eventId) || this.eventId <= 0) {
+        throw new Error('Invalid event.');
+      }
+
+      const latestEvent = await this.eventApi.getEvent(this.eventId);
+
+      this.event = latestEvent;
+      this.bookedSeats = latestEvent.booked_seats ?? [];
+
+      this.selectedSeats.update(current =>
+        current.filter(seat => !this.isBooked(seat))
+      );
+    } catch (error) {
+      this.error = error instanceof Error
+        ? error.message
+        : 'Unable to load seat availability.';
+    } finally {
+      this.loading = false;
+    }
+  }
 
   isSelected(seat: string): boolean {
     return this.selectedSeats().includes(seat);
   }
 
-  get closed(): boolean { return !this.event || eventEnded(this.event); }
-  get availableSeats(): number { return (this.event?.capacity ?? 40) - this.bookedSeats.filter(seat => seatNumber(seat) <= (this.event?.capacity ?? 40)).length; }
   isBooked(seat: string): boolean {
-    return seatNumber(seat) > (this.event?.capacity ?? 40) || this.bookedSeats.includes(seat);
+    const row = seat.charCodeAt(0) - 64;
+    const number = Number(seat.slice(1));
+    const seatPosition = (row - 1) * 8 + number;
+
+    return seatPosition > (this.event?.capacity ?? 40) ||
+      this.bookedSeats.includes(seat);
   }
 
   toggleSeat(seat: string): void {
-    if (this.closed || this.error || this.isBooked(seat)) {
+    if (this.loading || this.closed || this.error || this.isBooked(seat)) {
       return;
     }
 
@@ -77,35 +129,35 @@ finalTotal = computed(() =>
         : [...current, seat]
     );
   }
-  async proceedToCheckout(): Promise<void> {
-  if (this.closed || this.selectedSeats().length === 0 || !this.event) {
-    return;
-  }
 
-  this.refreshSeats();
-  if (this.error) return;
-  if (this.selectedSeats().some(seat => this.isBooked(seat))) {
-    this.selectedSeats.set(this.selectedSeats().filter(seat => !this.isBooked(seat)));
-    this.error = 'Some selected seats were booked in another tab. Choose available seats.';
-    return;
-  }
-  const booking = {
-    eventId: this.eventId,
-    selectedSeats: this.selectedSeats(),
-    isStudent: this.isStudent() && this.auth.hasRole(['student']),
-    totalPrice: this.totalPrice(),
-    discountAmount: this.discountAmount(),
-    finalTotal: this.finalTotal()
-  };
-
-  try {
-    this.storage.savePending(booking);
-    // Real accounts also hold the seats in the Laravel session (15 minutes).
-    // Demo roles have no server session, so they keep the local-only flow.
-    if (this.auth.serverMode) {
-      await this.drafts.save(this.eventId, booking.selectedSeats, booking.isStudent);
+  proceedToCheckout(): void {
+    if (
+      this.loading ||
+      this.closed ||
+      this.selectedSeats().length === 0 ||
+      !this.event ||
+      !this.ticketTier
+    ) {
+      return;
     }
-    void this.router.navigate(['/events', this.eventId, 'checkout']);
-  } catch (error) { this.error = error instanceof Error ? error.message : 'Unable to save booking.'; }
-}
+
+    const booking = {
+      eventId: this.eventId,
+      ticketTierId: this.ticketTier.id,
+      selectedSeats: this.selectedSeats(),
+      isStudent: this.isStudent() && this.auth.hasRole(['student']),
+      totalPrice: this.totalPrice(),
+      discountAmount: this.discountAmount(),
+      finalTotal: this.finalTotal()
+    };
+
+    try {
+      this.storage.savePending(booking);
+      void this.router.navigate(['/events', this.eventId, 'checkout']);
+    } catch (error) {
+      this.error = error instanceof Error
+        ? error.message
+        : 'Unable to save booking.';
+    }
+  }
 }

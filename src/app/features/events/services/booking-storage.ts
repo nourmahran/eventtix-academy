@@ -4,6 +4,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 
 export interface Booking {
   eventId: number;
+  ticketTierId?: number;
   selectedSeats: string[];
   isStudent: boolean;
   totalPrice: number;
@@ -72,7 +73,9 @@ export class BookingStorage {
   }
   private valid(value: unknown): value is Booking {
     const b = value as Booking | null;
-    return !!b && Number.isInteger(b.eventId) && Array.isArray(b.selectedSeats) && b.selectedSeats.length > 0 && b.selectedSeats.every(s => typeof s === 'string' && /^[A-E][1-8]$/.test(s)) && new Set(b.selectedSeats).size === b.selectedSeats.length && typeof b.isStudent === 'boolean' && [b.totalPrice, b.discountAmount, b.finalTotal].every(n => typeof n === 'number' && Number.isFinite(n) && n >= 0);
+    return !!b && Number.isInteger(b.eventId) && (b.ticketTierId === undefined ||
+  (Number.isInteger(b.ticketTierId) && b.ticketTierId > 0)) && Array.isArray(b.selectedSeats) && b.selectedSeats.length > 0 && b.selectedSeats.every(s => typeof s === 'string' && /^[A-E][1-8]$/.test(s)) && new Set(b.selectedSeats).size === b.selectedSeats.length && typeof b.isStudent === 'boolean' && [b.totalPrice, b.discountAmount, b.finalTotal].every(n => typeof n === 'number' && Number.isFinite(n) && n >= 0);
+
   }
   pending(eventId: number): Booking | null {
     if (!this.auth.user()) return null;
@@ -81,6 +84,7 @@ export class BookingStorage {
     if (!this.valid(value)) throw new Error('The saved booking is invalid. Choose your seats again.');
     return value.eventId === eventId ? value : null;
   }
+
   savePending(booking: Booking): void {
     if (!this.valid(booking)) throw new Error('Choose valid seats before continuing.');
     try { localStorage.setItem(this.key('pending-booking'), JSON.stringify(booking)); }
