@@ -1,5 +1,7 @@
 # EventTix Academy
 
+> **Milestone 2 (final):** the app is a full stack: Angular front end, Laravel REST API and MySQL database, with LogRocket monitoring. To run it, see [docs/submission/DRIVE-README.md](docs/submission/DRIVE-README.md). PHP 8.4 is required. The status notes below describe the earlier browser-only Milestone 1 build and are kept for history.
+
 ## Integrated development status
 
 The `develop` branch combines Member 1 foundation/authentication, Member 2 events/ticket booking, Member 3 finance pages, and Member 4 storage, responsive/animation utilities and testing setup.
