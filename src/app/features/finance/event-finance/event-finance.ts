@@ -1,6 +1,8 @@
 import { LocalRecord, money, text } from '../../../shared/services/local-record';
 import { BookingStorage } from '../../events/services/booking-storage';
 import { EventService } from '../../events/services/event';
+import { AuthService } from '../../../core/auth/auth.service';
+import { ApiEventFinance, FinanceApi } from '../services/finance-api';
 
 import {
   Component, inject, HostListener,
@@ -81,6 +83,8 @@ export class EventFinance implements AfterViewInit, OnDestroy {
   ];
 
   private readonly bookings = inject(BookingStorage);
+  private readonly serverMode = inject(AuthService).serverMode;
+  private readonly api = this.serverMode ? inject(FinanceApi) : null;
   private readonly catalog = inject(EventService);
   private readonly record = new LocalRecord<FinanceEvent[]>('eventtix.event-finance.v1', this.events, value =>
     Array.isArray(value) && value.every(e => e && text(e.id) && text(e.name) && money(e.ticketRevenue) &&
@@ -88,8 +92,19 @@ export class EventFinance implements AfterViewInit, OnDestroy {
   error = this.record.error;
   private revenue: Record<string, number> = {};
   constructor() {
+    if (this.api) { this.events = []; void this.loadFromServer(); return; }
     this.restore();
     this.refreshRevenue();
+  }
+  /** With the Laravel API the figures (including real ticket revenue) come from MySQL. */
+  private async loadFromServer(): Promise<void> {
+    try { this.useServerData(await this.api!.getEventFinance()); this.error = ''; }
+    catch (error) { this.error = error instanceof Error ? error.message : 'Unable to load event finance.'; }
+  }
+  private useServerData(rows: ApiEventFinance[]): void {
+    this.events = rows.map(r => ({ ...r, id: `srv-${r.id}` }));
+    if (!this.events.some(e => e.id === this.selectedEventId)) this.selectedEventId = this.events[0]?.id ?? '';
+    this.updateChart();
   }
   private restore(): void {
     this.events = this.record.value;
@@ -165,7 +180,7 @@ export class EventFinance implements AfterViewInit, OnDestroy {
   }
 
   // Record new income, expense or sponsor contribution
-  addTransaction(): void {
+  async addTransaction(): Promise<void> {
     const event = this.selectedEvent;
 
     if (
@@ -175,6 +190,20 @@ export class EventFinance implements AfterViewInit, OnDestroy {
       this.transactionAmount <= 0
     ) {
       alert('Please enter valid transaction details.');
+      return;
+    }
+
+    if (this.api) {
+      try {
+        this.useServerData(await this.api.addEventEntry(Number(event.id.slice(4)), {
+          type: this.transactionType === 'expense' ? 'expense' : this.transactionType === 'sponsor' ? 'sponsor' : 'income',
+          description: this.transactionDescription.trim(),
+          amount: this.transactionAmount
+        }));
+        this.error = '';
+        this.transactionDescription = ''; this.transactionAmount = 0; this.showTransactionForm = false;
+        alert('Transaction recorded successfully!');
+      } catch (error) { this.error = error instanceof Error ? error.message : 'Unable to save the transaction.'; }
       return;
     }
 
