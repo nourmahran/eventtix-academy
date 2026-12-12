@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>EventTix Academy - Milestone 2</title>
+<style>
+@page { size: A4; margin: 12mm 14mm 12mm 14mm; }
+* { box-sizing: border-box; }
+body { font: 9pt/1.34 "Helvetica Neue", Arial, sans-serif; color: #17212b; margin: 0; }
+h1 { font-size: 19pt; margin: 0 0 1mm; color: #0b3d44; }
+.sub { color: #44566a; margin: 0 0 3mm; }
+h2 { font-size: 11.5pt; margin: 4mm 0 1.2mm; color: #0b3d44; border-bottom: 1px solid #b7c9cc; padding-bottom: 0.6mm; }
+p { margin: 0 0 1.6mm; }
+ul { margin: 0 0 1.6mm; padding-left: 4.5mm; } li { margin: 0 0 0.7mm; }
+table { border-collapse: collapse; width: 100%; margin: 0 0 2mm; font-size: 8.7pt; }
+th, td { border: 1px solid #c4d0d3; padding: 1mm 1.6mm; text-align: left; vertical-align: top; }
+th { background: #e8f1f2; }
+.pb { break-before: page; }
+.grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 2.5mm; }
+figure { margin: 0; } figure img { width: 100%; border: 1px solid #c4d0d3; display: block; }
+figcaption { font-size: 8pt; color: #44566a; margin-top: 0.8mm; }
+.foot { color: #44566a; font-size: 8pt; margin-top: 2mm; }
+</style></head><body>
+
+<h1>EventTix Academy – Milestone 2</h1>
+<p class="sub"><b>EasyWeb</b> | GIU | ICS 511 Web Programming, Winter 2026 | 12 December 2026</p>
+
+<table>
+<tr><th>Name</th><th>Student ID</th><th>University email</th></tr>
+<tr><td>Nour Nayer Mahran</td><td>16004731</td><td>nour.mahran@student.giu-uni.de</td></tr>
+<tr><td>Ziad Mohamed Tharwat</td><td>16004021</td><td>ziad.zahra@student.giu-uni.de</td></tr>
+<tr><td>Karim Walid</td><td>1002119</td><td>karim.abdelazim@student.giu-uni.de</td></tr>
+<tr><td>Lina Abdelhamid</td><td>10000953</td><td>lina.badr@student.giu-uni.de</td></tr>
+</table>
+
+<h2>1. Project idea and application design</h2>
+<p><b>EventTix Academy</b> lets an academy sell event tickets and manage its money in one place: events, seat booking with a student discount, student course fees, staff payroll, department budgets and event finance. Milestone 2 turns the Milestone 1 browser demo into a full-stack application: an <b>Angular 20</b> front end talks to a <b>Laravel</b> REST API backed by a <b>MySQL</b> database created with Laravel migrations. <b>LogRocket</b> monitors the front end.</p>
+<ul>
+<li><b>Three roles.</b> <i>Students</i> browse events, pick seats, check out and see their ticket history with QR codes. <i>Admins</i> create, edit and delete events. <i>Accounting</i> staff (and admins) use student fees, payroll, event finance and department budgets. Public sign-up always creates a student; staff roles are assigned only by an administrator command.</li>
+<li><b>REST API with CRUD.</b> User profile (create, read, update, delete), events, bookings and tickets, student fees, invoices and payments, payroll, department budgets and event finance. The Angular pages read and write only through this API.</li>
+<li><b>Navigation by role.</b> Angular route guards show each user only their pages, and the server independently refuses anything the role may not do.</li>
+<li><b>Feedback.</b> Server responses become messages: success ("Booking created successfully."), not found ("We could not find what you asked for."), no permission, expired session, and server errors.</li>
+</ul>
+
+<h2>2. How data is stored, and why</h2>
+<table>
+<tr><th style="width:23%">Where</th><th style="width:34%">What is stored</th><th>Why, and the effect on the user</th></tr>
+<tr><td><b>MySQL database</b> (server)</td><td>Users with hashed passwords and roles; events; bookings and tickets; student fees, invoices, payments; payroll; department budgets; event finance.</td><td>One shared source of truth, the same on every device. The server checks every price, discount and seat, so a user cannot change them in the browser (<b>security</b>). Passwords are never readable (<b>privacy</b>).</td></tr>
+<tr><td><b>Server-side session</b> (Laravel <code>sessions</code> table, Sanctum cookie)</td><td>Who is signed in. <b>Bonus feature:</b> the checkout <i>seat hold</i>, kept for 15 minutes.</td><td>A seat hold is private to the buyer, short-lived and must not be editable by the browser. In the session it expires by itself and leaves no leftover records for abandoned checkouts. The user sees "Your seats are held for 15 minutes" and is not charged for seats someone else took (<b>time saving</b>, <b>fairness</b>).</td></tr>
+<tr><td><b>Cookies</b></td><td><code>eventtix_theme</code>, set by Laravel on the first visit; the Laravel session cookie (HttpOnly) and the CSRF token.</td><td>The theme cookie holds no personal data and lets the page open in the user's chosen look straight away. The session cookie cannot be read by page scripts.</td></tr>
+<tr><td><b>Browser storage</b> (sessionStorage, localStorage)</td><td>Only convenience data, such as the last username for this tab. Demo roles used for classroom demonstrations keep a browser-only fallback.</td><td>Never passwords, roles or finance records for real accounts. Closing the tab ends the tab's state.</td></tr>
+</table>
+
+<h2>3. Authentication, authorization and security</h2>
+<ul>
+<li><b>Authentication:</b> registration with password strength and confirmation, login, logout; Sanctum cookie sessions; CORS allows credentials only for the listed origins. When the server answers 401 the app signs the user out and returns them to the page they came from after login.</li>
+<li><b>Authorization:</b> every private route needs a signed-in user. Admin routes (events) and finance routes (admin and accounting) are protected on the server; a student gets 403. Angular guards are a convenience, not the protection.</li>
+<li><b>Hardening:</b> separate rate limits for registration and login; a student cannot request a staff role; deleting an account needs the current password; request and response bodies are never sent to LogRocket and form inputs are masked; error details are hidden unless <code>APP_DEBUG</code> is on (off in the example settings).</li>
+</ul>
+
+<h2>4. Performance monitoring with LogRocket</h2>
+<p>Three metrics are sent from Angular: <b>page load time</b> (every route change), <b>API latency</b> (every API call, with method, path, status and time) and <b>client errors</b> (script errors and failed API calls). A dashboard, "eventtix dashboard", charts all three by hour.</p>
+<p><b>Case study.</b> While we tested the app on 10 December, the dashboard showed a page-load average that peaked at <b>612 ms</b>, up to <b>48 API events</b> in one hour and up to <b>7 client errors</b> in one hour; before that day all three were zero. The data comes from our own testing, so it shows that the metrics work end to end, not real-user performance. Full write-up: <i>LOGROCKET-CASE-STUDY.md</i>.</p>
+
+<h2>5. Testing and errors fixed</h2>
+<p><b>Automated:</b> Laravel <b>61</b> tests, Angular <b>154</b> tests and the chat server <b>9</b> tests all pass, and the production build works (re-run on the final <code>main</code> branch). <b>Live checks</b> on the running app covered registration, login and logout, profile update and delete, page access for each role, an expired session, the theme cookie, the subscription email, booking, admin event management and the accounting pages. The server messages were checked in the browser: not found, booking success, seat hold and server error.</p>
+<table>
+<tr><th style="width:52%">Problem found</th><th>Fix</th></tr>
+<tr><td>Expired session left the user looking signed in</td><td>App signs out and opens login</td></tr>
+<tr><td>Checkout could confirm without a valid seat hold</td><td>Server re-checks the hold on confirm</td></tr>
+<tr><td>Bookings and admin events were saved only in the browser</td><td>Moved to the Laravel API</td></tr>
+<tr><td>Payroll routes returned HTTP 500</td><td>Routed to the real controller methods</td></tr>
+<tr><td>Department budgets and event finance were browser-only</td><td>Moved to MySQL, with tests</td></tr>
+<tr><td>PHP requirement (8.3) did not match the lock file (8.4)</td><td>Requirement set to PHP 8.4</td></tr>
+<tr><td>A blank line before <code>&lt;?php</code> in <code>bootstrap/app.php</code> made API responses empty on PHP's built-in server</td><td>Blank line removed (also in 13 migrations)</td></tr>
+</table>
+
+<h2>6. Bonuses</h2>
+<ul>
+<li><b>Email confirmation:</b> subscribing to event updates queues a confirmation email, sent by a queue worker. Tested with a local test inbox (Mailpit), not a real address.</li>
+<li><b>Server-side session:</b> the 15-minute checkout seat hold (section 2).</li>
+<li><b>Extras from Milestone 1:</b> Gemini chatbot (needs a server-side API key), reduced-motion-aware animation and optional confirmation sounds.</li>
+</ul>
+
+<div class="pb"></div>
+<h2>7. Screenshots of sample runs</h2>
+<div class="grid">
+<figure><img src="screenshots/M1-login-page.jpg"><figcaption>Login page</figcaption></figure>
+<figure><img src="screenshots/M1-student-access-denied-admin.jpg"><figcaption>A student opening an admin page is refused</figcaption></figure>
+<figure><img src="screenshots/M1-student-checkout-seat-hold.jpg"><figcaption>Checkout: seats held for 15 minutes, student discount applied</figcaption></figure>
+<figure><img src="screenshots/M1-student-ticket-history.jpg"><figcaption>Ticket history with a confirmed booking and QR code</figcaption></figure>
+<figure><img src="screenshots/M1-admin-manage-events.jpg"><figcaption>Admin: manage events</figcaption></figure>
+<figure><img src="screenshots/M1-accounting-payroll.jpg"><figcaption>Accounting: staff payroll</figcaption></figure>
+<figure><img src="screenshots/M1-accounting-event-finance.jpg"><figcaption>Accounting: event finance</figcaption></figure>
+<figure><img src="screenshots/M4-logrocket-dashboard.jpg"><figcaption>LogRocket dashboard: page load, client errors, API requests</figcaption></figure>
+</div>
+
+<h2>8. Delivery and known limits</h2>
+<p><b>Run it:</b> see <i>DRIVE-README.md</i> (PHP 8.4, Composer, MySQL, Node 22; <code>php artisan migrate</code>, seed, <code>php artisan serve</code>, then <code>npm start</code>). Repository: github.com/nourmahran/eventtix-academy, branch <code>main</code>. The 2-minute demo video is in the Drive.</p>
+<p><b>Limits:</b> payments are simulated. Email goes to a test inbox. Safari, Firefox, physical phones and screen readers were not tested. The LogRocket data comes from our own testing.</p>
+<p class="foot">All sample runs use fictional demonstration data.</p>
+</body></html>
