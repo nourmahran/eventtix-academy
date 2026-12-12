@@ -9,6 +9,9 @@ the runtime's protected settings. Preserve the existing app key when reusing
 data that depends on it.
 
 1. Run `npm ci` from the repository root and `composer install` from `backend`.
+   PHP 8.4.1 or newer is required (the locked Symfony 8 packages need it). QR codes
+   are SVG, so if the `gd` extension is not enabled use
+   `composer install --ignore-platform-req=ext-gd`.
 2. For a fresh standalone setup, copy `backend/.env.example` to
    `backend/.env`, set the MySQL connection for your development database,
    and run `php artisan key:generate` from `backend`.

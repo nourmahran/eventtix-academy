@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BookingController;
+use App\Http\Controllers\Api\BudgetController;
 use App\Http\Controllers\Api\EventController;
 use App\Http\Controllers\Api\CheckoutDraftController;
 use App\Http\Controllers\Api\StudentFeeController;
@@ -66,6 +67,13 @@ Route::middleware('auth:sanctum')->group(function () {
             PayrollController::class,
             'storeEventAllowance'
         ]);
+
+        // Department budgets and event finance
+        Route::get('/departments', [BudgetController::class, 'departments']);
+        Route::post('/departments', [BudgetController::class, 'storeDepartment']);
+        Route::post('/departments/{department}/transactions', [BudgetController::class, 'storeDepartmentTransaction']);
+        Route::get('/event-finance', [BudgetController::class, 'eventFinance']);
+        Route::post('/event-finance/{event}/entries', [BudgetController::class, 'storeEventEntry']);
 
         // Payroll Generation and History
         Route::post('/payroll/runs', [PayrollController::class, 'generate']);

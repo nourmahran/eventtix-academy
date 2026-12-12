@@ -45,6 +45,21 @@ export interface FinanceStudentDetail {
   payments: FinancePayment[];
 }
 
+export interface ApiDepartment {
+  id: number;
+  name: string;
+  transactions: { id: number; type: 'income' | 'expense'; description: string; amount: number }[];
+}
+
+export interface ApiEventFinance {
+  id: number;
+  name: string;
+  ticketRevenue: number;
+  sponsorship: number;
+  otherIncome: number;
+  expenses: { description: string; amount: number }[];
+}
+
 // ==================== PAYROLL EMPLOYEE TYPES ====================
 
 export interface EventAllowance {
@@ -192,6 +207,34 @@ export class FinanceApi {
       `/api/finance/students/${studentFeeId}/link-account`,
       { username: username.trim() || null }
     );
+  }
+
+  // ==================== DEPARTMENT BUDGETS AND EVENT FINANCE ====================
+
+  async getDepartments(): Promise<ApiDepartment[]> {
+    return this.request<ApiDepartment[]>('GET', '/api/finance/departments');
+  }
+
+  async createDepartment(name: string): Promise<ApiDepartment> {
+    return this.request<ApiDepartment>('POST', '/api/finance/departments', { name });
+  }
+
+  async addDepartmentTransaction(
+    departmentId: number,
+    data: { type: 'income' | 'expense'; description: string; amount: number }
+  ): Promise<ApiDepartment> {
+    return this.request<ApiDepartment>('POST', `/api/finance/departments/${departmentId}/transactions`, data);
+  }
+
+  async getEventFinance(): Promise<ApiEventFinance[]> {
+    return this.request<ApiEventFinance[]>('GET', '/api/finance/event-finance');
+  }
+
+  async addEventEntry(
+    eventId: number,
+    data: { type: 'expense' | 'sponsor' | 'income'; description: string; amount: number }
+  ): Promise<ApiEventFinance[]> {
+    return this.request<ApiEventFinance[]>('POST', `/api/finance/event-finance/${eventId}/entries`, data);
   }
 
   // ==================== PAYROLL EMPLOYEES ====================
