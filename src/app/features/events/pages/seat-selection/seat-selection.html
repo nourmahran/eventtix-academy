@@ -10,7 +10,7 @@
     <header class="page-header">
       <span class="eyebrow">EVENTTIX BOOKING</span>
       <h1>Select Your Seats</h1>
-      <p>{{ event.title }} · {{ event.date }}</p>
+      <p>{{ event.title }} · {{ event.date.slice(0, 10) }}</p>
     </header>
 
     <nav class="booking-steps" aria-label="Booking progress"><strong aria-current="step">01 Select seats</strong><span>02 Review booking</span><span>03 Your ticket</span></nav><div class="seat-layout">

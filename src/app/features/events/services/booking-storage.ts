@@ -121,7 +121,7 @@ export class BookingStorage {
       bookedAt: booking.created_at,
       buyerName: this.auth.user()?.fullName,
       eventTitle: first?.event?.title ?? fallback?.eventTitle ?? 'Event',
-      eventDate: first?.event?.date ?? fallback?.eventDate ?? '',
+      eventDate: (first?.event?.date ?? fallback?.eventDate ?? '').slice(0, 10),
       eventLocation: first?.event?.location ?? fallback?.eventLocation ?? ''
     };
   }
