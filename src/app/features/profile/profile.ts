@@ -11,7 +11,10 @@ export class Profile {
   tickets: SavedTicket[] = [];
   ticketsError = '';
   constructor() {
-    try { this.tickets = inject(BookingStorage).tickets(); }
+    void this.loadTickets(inject(BookingStorage));
+  }
+  private async loadTickets(storage: BookingStorage): Promise<void> {
+    try { this.tickets = await storage.loadTickets(); }
     catch(e) { this.ticketsError = e instanceof Error ? e.message : 'Tickets could not be loaded.'; }
   }
   private readonly sound = inject(SoundService);

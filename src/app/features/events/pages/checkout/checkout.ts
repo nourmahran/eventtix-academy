@@ -79,7 +79,7 @@ async confirmBooking(): Promise<void> {
   const ticketCode = 'ET-' + crypto.randomUUID();
   try {
     this.savedTicket = await this.storage.confirm({ ...this.booking, totalPrice: this.totalPrice, discountAmount: this.discountAmount, finalTotal: this.finalTotal, isStudent: this.isStudent, ticketCode, eventTitle: this.event.title, eventDate: this.event.date, eventLocation: this.event.location });
-    this.ticketCode = ticketCode;
+    this.ticketCode = this.savedTicket.ticketCode;
     this.confirmed = true;
     if (this.auth.serverMode) { try { await this.drafts.clear(); } catch { /* The hold expires on its own. */ } }
     void this.sound.success();
