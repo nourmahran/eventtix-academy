@@ -15,10 +15,10 @@ describe('Event', () => {
   it('persists event edits after service recreation', () => {
     const event = { ...service.getEvents()[0], title: 'Updated event' };
     service.updateEvent(event);
-    expect(new EventService().getEventById(event.id)?.title).toBe('Updated event');
+    expect(TestBed.runInInjectionContext(() => new EventService()).getEventById(event.id)?.title).toBe('Updated event');
   });
   it('rejects booking against an event catalogue changed in another tab', () => {
-    const other = new EventService();
+    const other = TestBed.runInInjectionContext(() => new EventService());
     other.updateEvent({ ...other.getEvents()[0], price: 500 });
     expect(() => service.assertCurrent()).toThrowError(/another tab/);
   });

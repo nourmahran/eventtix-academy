@@ -68,9 +68,9 @@ Route::middleware('auth:sanctum')->group(function () {
         ]);
 
         // Payroll Generation and History
-        Route::post('/payroll/runs', [PayrollController::class, 'generatePayroll']);
-        Route::get('/payroll/runs', [PayrollController::class, 'payrollHistory']);
-        Route::get('/payroll/runs/{payrollRun}', [PayrollController::class, 'showPayroll']);
+        Route::post('/payroll/runs', [PayrollController::class, 'generate']);
+        Route::get('/payroll/runs', [PayrollController::class, 'runs']);
+        Route::get('/payroll/runs/{payrollRun}', [PayrollController::class, 'showRun']);
 
         // Salary Payments
         Route::post('/payroll/items/{payrollItem}/payments', [

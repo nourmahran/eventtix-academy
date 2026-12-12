@@ -10,6 +10,7 @@ import { Component, inject } from '@angular/core';
 })
 export class Home {
  private readonly catalogue = inject(EventService);
+ constructor() { void this.catalogue.sync(); }
  get featured() { return this.catalogue.getEvents().slice(0,3); }
 
 }

@@ -57,6 +57,19 @@ export interface ApiBooking {
   created_at?: string;
 }
 
+export interface EventPayload {
+  title: string;
+  category: string;
+  status: string;
+  date: string;
+  time: string | null;
+  location: string;
+  price: number;
+  image: string | null;
+  description: string;
+  capacity: number;
+}
+
 export interface CreateBookingRequest {
   event_id: number;
   ticket_tier_id: number;
@@ -85,6 +98,18 @@ export class EventApi {
         { withCredentials: true }
       )
     );
+  }
+
+  async createEvent(data: EventPayload): Promise<ApiEvent> {
+    return this.request<ApiEvent>('POST', '/api/events', data);
+  }
+
+  async updateEvent(id: number, data: EventPayload): Promise<ApiEvent> {
+    return this.request<ApiEvent>('PUT', `/api/events/${id}`, data);
+  }
+
+  async deleteEvent(id: number): Promise<void> {
+    await this.request<{ message: string }>('DELETE', `/api/events/${id}`);
   }
 
   async createBooking(
