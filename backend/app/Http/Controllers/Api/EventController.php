@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Event;
 use App\Models\Ticket;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class EventController extends Controller
 {
@@ -63,9 +64,22 @@ class EventController extends Controller
             'capacity' => 'required|integer|min:1|max:40',
         ]);
 
-        $event = Event::create($validated);
+        // Every event needs a ticket tier, otherwise students cannot book it.
+        $event = DB::transaction(function () use ($validated) {
+            $event = Event::create($validated);
 
-        return response()->json($event, 201);
+            $event->ticketTiers()->create([
+                'name' => 'General',
+                'price' => $event->price,
+                'total_seats' => $event->capacity,
+                'available_seats' => $event->capacity,
+                'student_discount_percent' => 10,
+            ]);
+
+            return $event;
+        });
+
+        return response()->json($event->load('ticketTiers'), 201);
     }
 
     public function update(Request $request, Event $event)
@@ -93,9 +107,26 @@ class EventController extends Controller
             }
         }
 
-        $event->update($validated);
+        DB::transaction(function () use ($event, $validated) {
+            $event->update($validated);
 
-        return response()->json($event);
+            // Keep the default ticket tier in step with the event's price and capacity.
+            $tier = $event->ticketTiers()->orderBy('id')->first();
+
+            if ($tier && (isset($validated['price']) || isset($validated['capacity']))) {
+                $sold = Ticket::where('event_id', $event->id)
+                    ->where('status', 'confirmed')
+                    ->count();
+
+                $tier->update([
+                    'price' => $event->price,
+                    'total_seats' => $event->capacity,
+                    'available_seats' => max(0, $event->capacity - $sold),
+                ]);
+            }
+        });
+
+        return response()->json($event->load('ticketTiers'));
     }
 
     public function destroy(Event $event)

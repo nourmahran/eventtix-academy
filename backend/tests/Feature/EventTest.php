@@ -115,6 +115,43 @@ class EventTest extends TestCase
         ]);
     }
 
+    public function test_new_event_gets_a_ticket_tier_and_edits_keep_it_in_step(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($admin, 'web')
+            ->postJson('/api/events', [
+                'title' => 'Tier Test Event',
+                'category' => 'Workshop',
+                'status' => 'published',
+                'date' => now()->addDays(20)->toDateString(),
+                'location' => 'Cairo',
+                'price' => 120,
+                'description' => 'Checks the default ticket tier.',
+                'capacity' => 30,
+            ])
+            ->assertCreated()
+            ->assertJsonCount(1, 'ticket_tiers');
+
+        $event = Event::where('title', 'Tier Test Event')->firstOrFail();
+
+        $this->assertDatabaseHas('ticket_tiers', [
+            'event_id' => $event->id,
+            'total_seats' => 30,
+            'available_seats' => 30,
+        ]);
+
+        $this->putJson('/api/events/'.$event->id, ['price' => 150, 'capacity' => 20])
+            ->assertOk();
+
+        $this->assertDatabaseHas('ticket_tiers', [
+            'event_id' => $event->id,
+            'price' => 150,
+            'total_seats' => 20,
+            'available_seats' => 20,
+        ]);
+    }
+
     public function test_student_cannot_manage_events(): void
     {
         $student = User::factory()->create(['role' => 'student']);

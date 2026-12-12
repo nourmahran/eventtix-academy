@@ -14,6 +14,8 @@ import { RouterLink, ActivatedRoute } from '@angular/router';
 export class EventList {
   private eventService = inject(EventService);
 
+  constructor() { void this.eventService.sync(); }
+
   searchTerm = signal('');
   selectedCategory = signal(inject(ActivatedRoute).snapshot.queryParamMap.get('category') ?? 'All');
  get eventCount() { return this.eventService.getEvents().length; }
